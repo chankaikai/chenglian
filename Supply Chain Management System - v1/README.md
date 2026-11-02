@@ -10,7 +10,7 @@ Vue 3 + TypeScript 与 Spring Boot 3 构建的供应链协同演示项目，覆�
 docker compose -p scm up --build
 ```
 
-浏览器访问 **http://localhost:8080**。首次启动会构建前后端镜像、等待 MySQL 健康后启动 API，并由 Spring SQL 初始化自动创建表和演示基础资料。第一次构建需要下载 Maven/npm 依赖，请保持网络可用。后端 Maven 构建已指定阿里云公共镜像。
+浏览器访问 **http://localhost:18080**（端口可用环境变量 WEB_PORT 修改）。首次启动会构建前后端镜像、等待 MySQL 健康后启动 API，并由 Spring SQL 初始化自动创建表和演示基础资料。第一次构建需要下载 Maven/npm 依赖，请保持网络可用。后端 Maven 构建已指定阿里云公共镜像。
 
 停止服务：
 
