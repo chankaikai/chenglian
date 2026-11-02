@@ -136,7 +136,7 @@ public class MasterDataChangeService {
   private Long referencedCount(String resource,long id){String sql=switch(resource){case "product"->"SELECT (SELECT COUNT(*) FROM order_item WHERE product_id=?)+(SELECT COUNT(*) FROM inventory_batch WHERE product_id=?)";case "partner"->"SELECT COUNT(*) FROM biz_order WHERE partner_id=?";default->"SELECT (SELECT COUNT(*) FROM biz_order WHERE warehouse_id=?)+(SELECT COUNT(*) FROM inventory_balance WHERE warehouse_id=?)";};return "partner".equals(resource)?db.queryForObject(sql,Long.class,id):db.queryForObject(sql,Long.class,id,id);}
   private String addArg(List<Object> args,Object value){args.add(value);return "?";}
   private Object blankToNull(String value){return value==null||value.isBlank()?null:value;}
-  private void audit(long userId,String action,String resource,long id,String detail){db.update("INSERT INTO audit_log(user_id,action,resource,resource_id,detail,ip) VALUES(?,?,?,?,?,?)",userId,action,resource,id,detail,"-");}
+  private void audit(long userId,String action,String resource,long id,String detail){db.update("INSERT INTO audit_log(user_id,action,resource,resource_id,detail,ip) VALUES(?,?,?,?,?,?)",userId,action,resource,id,detail,com.scm.security.ClientIp.resolve());}
   private void notifyRole(String role,String title,String content,String type,long ref){db.update("INSERT INTO notification(user_id,title,content,type,ref_id) SELECT id,?,?,?,? FROM sys_user WHERE role=? AND status=1",title,content,type,ref,role);}
   private void notifyUser(long userId,String title,String content,String type,long ref){db.update("INSERT INTO notification(user_id,title,content,type,ref_id) VALUES(?,?,?,?,?)",userId,title,content,type,ref);}
 }
