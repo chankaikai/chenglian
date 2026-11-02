@@ -1,0 +1,5 @@
+import { defineStore } from 'pinia'
+import { api } from '../api/client'
+
+export interface User { id: number; username: string; realName: string; role: 'ADMIN'|'MANAGER'|'OPERATOR'; employeeNo?:string; idCard?:string; phone?:string; avatarUrl?:string; permissions: string[]; mustChangePassword?: boolean }
+export const useAuth = defineStore('auth', { state: () => ({ token: localStorage.getItem('scm_token') || '', user: null as User|null }), actions: { async login(username: string,password: string) { const data:any = await api('post','/auth/login',{username,password}); this.token=data.token; this.user=data.user; localStorage.setItem('scm_token',data.token) }, async load() { if (this.token) this.user=await api<User>('get','/auth/me') }, hasPermission(permission:string) { if(permission==='user:assign_perm'&&this.user?.role!=='ADMIN')return false;return !!this.user?.permissions?.includes(permission) }, hasAnyPermission(permissions:string[]) { return permissions.some(permission=>this.hasPermission(permission)) }, logout() { this.token=''; this.user=null; localStorage.removeItem('scm_token') } } })

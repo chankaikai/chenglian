@@ -1,0 +1,30 @@
+<script setup lang="ts">
+import { computed,onBeforeUnmount,onMounted,ref } from 'vue'
+import * as echarts from 'echarts'
+import { api,http } from '../api/client'
+import { useAuth } from '../stores/auth'
+import { Download,Refresh } from '@element-plus/icons-vue'
+const auth=useAuth(),data=ref<any>({overview:{},byWarehouse:[],byProduct:[]}),filters=ref<any>({keyword:'',warehouseId:undefined}),loading=ref(false),chartEl=ref<HTMLElement>(),chart=ref<echarts.ECharts>(),canView=computed(()=>auth.hasPermission('report:view'))
+async function load(){if(!canView.value){if(auth.hasPermission('warehouse:view')){const warehouses:any[]=await api('get','/warehouses');data.value.byWarehouse=warehouses.map(w=>({warehouse_id:w.id,warehouse:w.name}))}return}loading.value=true;try{data.value=await api('get','/reports/overview');render()}finally{loading.value=false}}
+function render(){if(!chartEl.value)return;chart.value?.dispose();chart.value=echarts.init(chartEl.value);chart.value.setOption({tooltip:{trigger:'item',backgroundColor:'rgba(255,255,255,0.97)',borderColor:'#DDE4F0',textStyle:{color:'#26334F'},extraCssText:'backdrop-filter:blur(20px);border-radius:12px;box-shadow:0 12px 36px rgba(42,62,112,.16)'},legend:{bottom:0,textStyle:{color:'#64718B'}},series:[{type:'pie',radius:['48%','73%'],center:['50%','45%'],itemStyle:{borderColor:'#F7F9FC',borderWidth:4,borderRadius:8},label:{show:false},data:data.value.byWarehouse.map((x:any,i:number)=>({name:x.warehouse,value:Number(x.quantity),itemStyle:{color:['#6478ff','#37bdc8','#a479f2'][i%3]}}))}]})}
+async function exportFile(){const response=await http.get('/reports/export',{responseType:'blob',params:{keyword:filters.value.keyword||undefined,warehouseId:filters.value.warehouseId||undefined}});const url=URL.createObjectURL(response.data);const link=document.createElement('a');link.href=url;link.download='库存报表.xlsx';link.click();URL.revokeObjectURL(url)}
+function resize(){chart.value?.resize()}
+onMounted(()=>{load();window.addEventListener('resize',resize)})
+onBeforeUnmount(()=>{window.removeEventListener('resize',resize);chart.value?.dispose()})
+</script>
+<template>
+  <div class="page" v-loading="loading">
+    <div class="page-head"><div><h2>报表中心</h2><p>库存结构、资产分布；导出支持按商品和仓库筛选</p></div><div class="report-actions"><el-button v-if="canView" @click="load"><el-icon><Refresh/></el-icon>刷新</el-button><el-button v-if="auth.hasPermission('report:export')" type="primary" @click="exportFile"><el-icon><Download/></el-icon>导出 Excel</el-button></div></div>
+    <div class="report-filters"><el-input v-if="auth.hasPermission('report:export')" v-model="filters.keyword" clearable placeholder="导出商品编码或名称"/><el-select v-if="auth.hasPermission('warehouse:view')" v-model="filters.warehouseId" clearable placeholder="全部仓库"><el-option v-for="w in data.byWarehouse" :key="w.warehouse_id" :label="w.warehouse" :value="w.warehouse_id"/></el-select><span v-if="auth.hasPermission('report:export')">导出时应用筛选条件</span></div>
+    <div v-if="!canView" class="section-card permission-note">你拥有报表导出权限，但没有报表查看权限；可以使用上方筛选后导出。</div>
+    <template v-if="canView">
+      <div class="metric-grid report-metrics"><div class="metric-card" style="--accent:#657aff"><div class="metric-top"><span>库存 SKU</span><span class="metric-icon">品</span></div><div class="metric-value">{{data.overview.inventorySku||0}}</div><div class="metric-foot">当前有库存的商品种类</div></div><div class="metric-card" style="--accent:#35bec5"><div class="metric-top"><span>库存资产估值</span><span class="metric-icon">¥</span></div><div class="metric-value">¥ {{Number(data.overview.inventoryValue||0).toLocaleString('zh-CN',{maximumFractionDigits:0})}}</div><div class="metric-foot">按商品采购成本估算</div></div><div class="metric-card" style="--accent:#efa34a"><div class="metric-top"><span>低库存商品</span><span class="metric-icon">!</span></div><div class="metric-value">{{data.overview.lowStock||0}}</div><div class="metric-foot">需关注安全库存水平</div></div><div class="metric-card" style="--accent:#a176f1"><div class="metric-top"><span>待审批单据</span><span class="metric-icon">待</span></div><div class="metric-value">{{Number(data.overview.purchasePending||0)+Number(data.overview.salePending||0)}}</div><div class="metric-foot">采购与销售审批队列</div></div></div>
+      <div class="dashboard-grid"><section class="section-card"><div class="card-head"><div><h3>仓库库存结构</h3><span>按仓库汇总在库数量</span></div></div><div ref="chartEl" class="report-chart"></div></section><section class="section-card"><div class="card-head"><div><h3>仓库资产汇总</h3><span>数量及采购成本估值</span></div></div><el-table :data="data.byWarehouse" class="glass-table" style="width:100%"><el-table-column prop="warehouse" label="仓库"/><el-table-column prop="quantity" label="库存数量"/><el-table-column label="库存金额"><template #default="s">¥ {{Number(s.row.amount||0).toLocaleString('zh-CN',{minimumFractionDigits:2})}}</template></el-table-column></el-table></section></div>
+      <section class="section-card" style="margin-top:15px"><div class="card-head"><div><h3>商品库存估值</h3><span>按当前库存数量计算</span></div></div><el-table :data="data.byProduct" class="glass-table" style="width:100%"><el-table-column prop="code" label="商品编码"/><el-table-column prop="name" label="商品名称"/><el-table-column label="库存"><template #default="s">{{s.row.quantity}} {{s.row.unit}}</template></el-table-column><el-table-column prop="safety_stock" label="安全库存"/><el-table-column label="估算金额"><template #default="s">¥ {{Number(s.row.amount||0).toLocaleString('zh-CN',{minimumFractionDigits:2})}}</template></el-table-column></el-table></section>
+    </template>
+  </div>
+</template>
+<style scoped>
+.report-chart{height:260px}.report-actions{display:flex;gap:8px}.report-filters{display:grid;grid-template-columns:minmax(180px,1fr) 220px auto;gap:9px;margin:0 0 14px;align-items:center}.report-filters span{font-size:11px;color:#96a1b9}.permission-note{padding:18px;border-radius:16px;background:#fff7e9;color:#a77a35;font-size:12px}
+@media(max-width:700px){.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.report-filters{grid-template-columns:1fr}.report-filters span{display:none}}
+</style>

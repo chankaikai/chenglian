@@ -1,0 +1,2 @@
+<template><div class="forbidden glass-panel"><div class="forbidden-mark">403</div><h2>当前账号无权访问</h2><p>此区域仅对指定角色开放，请返回工作台继续操作。</p><el-button type="primary" @click="$router.replace('/dashboard')">返回工作台</el-button></div></template>
+<style scoped>.forbidden{max-width:560px;margin:12vh auto;text-align:center;padding:55px 30px;border-radius:26px}.forbidden-mark{font-size:62px;font-weight:800;letter-spacing:-4px;color:#7785f8}.forbidden h2{font-size:20px}.forbidden p{font-size:12px;color:#8490aa;margin:10px 0 24px}</style>
