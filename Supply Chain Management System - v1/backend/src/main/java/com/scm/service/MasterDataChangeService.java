@@ -67,22 +67,25 @@ public class MasterDataChangeService {
     return Map.of("pendingApproval",true,"requestId",requestId,"requestNo",requestNo,"reviewerRole",reviewerRole,"fields",fields);
   }
 
-  public List<Map<String,Object>> changes(SessionUser actor,String scope,String resource){
+  public Map<String,Object> changes(SessionUser actor,String scope,String resource,int page,int size){
     if(resource!=null&&!resource.isBlank())fields(resource);
     boolean review="review".equals(scope);
     if(review&&!hasApprovalPermission(actor))throw new AccessDeniedException("无权查看审批队列");
-    StringBuilder sql=new StringBuilder("SELECT r.*,COALESCE(u.real_name,u.username) requester_name,COALESCE(v.real_name,v.username) reviewer_name FROM master_data_change_request r JOIN sys_user u ON u.id=r.requester_id LEFT JOIN sys_user v ON v.id=r.reviewer_id WHERE 1=1");
+    StringBuilder where=new StringBuilder(" WHERE 1=1");
     List<Object> args=new ArrayList<>();
     if(review){
-      sql.append(" AND r.status='PENDING'");
-      if("ADMIN".equals(actor.role())){ /* admins can review either tier */ }
-      else if("MANAGER".equals(actor.role()))sql.append(" AND r.reviewer_role='MANAGER' AND r.requester_role='OPERATOR' AND r.requester_id<>").append(actor.id());
+      where.append(" AND r.status='PENDING'");
+      if("ADMIN".equals(actor.role())){ /* 管理员可处理两级申请 */ }
+      else if("MANAGER".equals(actor.role())){where.append(" AND r.reviewer_role='MANAGER' AND r.requester_role='OPERATOR' AND r.requester_id<>?");args.add(actor.id());}
       else throw new AccessDeniedException("无权查看审批队列");
-    }else sql.append(" AND r.requester_id=?").append(addArg(args,actor.id()));
-    if(resource!=null&&!resource.isBlank()){sql.append(" AND r.resource_type=?");args.add(resource);}
-    sql.append(" ORDER BY r.created_at DESC,r.id DESC");
-    List<Map<String,Object>> result=db.queryForList(sql.toString(),args.toArray());
-    for(Map<String,Object> row:result){row.put("before_data",readMap((String)row.get("before_data")));row.put("after_data",readMap((String)row.get("after_data")));row.put("can_review",review&&canReview(actor,row));}
+    }else{where.append(" AND r.requester_id=?");args.add(actor.id());}
+    if(resource!=null&&!resource.isBlank()){where.append(" AND r.resource_type=?");args.add(resource);}
+    int safeSize=Math.min(Math.max(size,1),100),safePage=Math.max(page,1);
+    Long total=db.queryForObject("SELECT COUNT(*) FROM master_data_change_request r"+where,Long.class,args.toArray());
+    List<Object> pageArgs=new ArrayList<>(args);pageArgs.add(safeSize);pageArgs.add((long)(safePage-1)*safeSize);
+    List<Map<String,Object>> items=db.queryForList("SELECT r.*,CASE WHEN r.requester_id IS NULL THEN NULL ELSE COALESCE(u.real_name,u.username,'未知用户') END requester_name,CASE WHEN r.reviewer_id IS NULL THEN NULL ELSE COALESCE(v.real_name,v.username,'未知用户') END reviewer_name FROM master_data_change_request r LEFT JOIN sys_user u ON u.id=r.requester_id LEFT JOIN sys_user v ON v.id=r.reviewer_id"+where+" ORDER BY r.created_at DESC,r.id DESC LIMIT ? OFFSET ?",pageArgs.toArray());
+    for(Map<String,Object> row:items){if(row.get("requester_name")==null)row.put("requester_name","未知用户");row.put("before_data",readMap((String)row.get("before_data")));row.put("after_data",readMap((String)row.get("after_data")));row.put("can_review",review&&canReview(actor,row));}
+    Map<String,Object> result=new LinkedHashMap<>();result.put("items",items);result.put("total",total==null?0:total);result.put("page",safePage);result.put("size",safeSize);
     return result;
   }
 
@@ -155,7 +158,6 @@ public class MasterDataChangeService {
   private Map<String,Object> readMap(String value){if(value==null||value.isBlank())return Map.of();try{return mapper.readValue(value,new TypeReference<LinkedHashMap<String,Object>>(){});}catch(Exception e){throw new IllegalStateException("资料变更记录格式错误",e);}}
   private boolean sameSnapshot(Map<String,Object> before,Map<String,Object> current){for(Map.Entry<String,Object> entry:before.entrySet()){Object left=entry.getValue(),right=current.get(entry.getKey());if(left instanceof Number&&right instanceof Number){if(new BigDecimal(left.toString()).compareTo(new BigDecimal(right.toString()))!=0)return false;}else if(!Objects.equals(left==null?null:String.valueOf(left),right==null?null:String.valueOf(right)))return false;}return true;}
   private Long referencedCount(String resource,long id){String sql=switch(resource){case "product"->"SELECT (SELECT COUNT(*) FROM order_item WHERE product_id=?)+(SELECT COUNT(*) FROM inventory_batch WHERE product_id=?)";case "partner"->"SELECT COUNT(*) FROM biz_order WHERE partner_id=?";case "department"->"SELECT (SELECT COUNT(*) FROM department WHERE parent_id=?)+(SELECT COUNT(*) FROM sys_user WHERE dept_id=?)";default->"SELECT (SELECT COUNT(*) FROM biz_order WHERE warehouse_id=?)+(SELECT COUNT(*) FROM inventory_balance WHERE warehouse_id=?)";};return "partner".equals(resource)?db.queryForObject(sql,Long.class,id):db.queryForObject(sql,Long.class,id,id);}
-  private String addArg(List<Object> args,Object value){args.add(value);return "?";}
   private Object blankToNull(String value){return value==null||value.isBlank()?null:value;}
   private void audit(long userId,String action,String resource,long id,String detail){db.update("INSERT INTO audit_log(user_id,action,resource,resource_id,detail,ip) VALUES(?,?,?,?,?,?)",userId,action,resource,id,detail,com.scm.security.ClientIp.resolve());}
   private void notifyRole(String role,String title,String content,String type,long ref){db.update("INSERT INTO notification(user_id,title,content,type,ref_id) SELECT id,?,?,?,? FROM sys_user WHERE role=? AND status=1",title,content,type,ref,role);}
