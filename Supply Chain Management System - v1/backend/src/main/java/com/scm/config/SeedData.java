@@ -16,6 +16,8 @@ public class SeedData implements CommandLineRunner {
     ensureUserColumn("id_card", "VARCHAR(30) NULL");
     ensureUserColumn("avatar_url", "MEDIUMTEXT NULL");
     ensureUserColumn("must_change_password", "TINYINT NOT NULL DEFAULT 0");
+    ensureUserColumn("token_version", "INT NOT NULL DEFAULT 0");
+    ensureUserColumn("dept_id", "BIGINT NULL");
     ensureOrderItemColumn("shipped_qty", "DECIMAL(18,3) NOT NULL DEFAULT 0");
     seedRolePermissions();
     // One-time upgrade for existing databases; later template edits remain authoritative.
@@ -23,6 +25,11 @@ public class SeedData implements CommandLineRunner {
     if(managerAccessMigrated==null||managerAccessMigrated==0){
       db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES('MANAGER','user:view'),('MANAGER','user:assign_role')");
       db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('manager-user-workspace-v1')");
+    }
+    Integer deptMigrated=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='department-v1'",Integer.class);
+    if(deptMigrated==null||deptMigrated==0){
+      db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES('MANAGER','department:view')");
+      db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('department-v1')");
     }
     Integer masterChangeMigrated=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='manager-master-data-change-v1'",Integer.class);
     if(masterChangeMigrated==null||masterChangeMigrated==0){
@@ -32,6 +39,7 @@ public class SeedData implements CommandLineRunner {
     seedUser("admin","Admin@123","系统管理员","ADMIN");
     seedUser("manager","Manager@123","运营经理","MANAGER");
     seedUser("operator","Operator@123","业务专员","OPERATOR");
+    seedDepartments();
     Integer count=db.queryForObject("SELECT COUNT(*) FROM inventory_balance",Integer.class);
     if(count!=null&&count==0){
       Long wh=db.queryForObject("SELECT id FROM warehouse WHERE code='WH-SH'",Long.class);
@@ -43,6 +51,18 @@ public class SeedData implements CommandLineRunner {
     }
   }
   private void ensureUserColumn(String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME=?",Integer.class,name);if(n==null||n==0)db.execute("ALTER TABLE sys_user ADD COLUMN "+name+" "+definition);}
+  private void seedDepartments(){
+    Integer n=db.queryForObject("SELECT COUNT(*) FROM department",Integer.class);if(n!=null&&n>0)return;
+    db.update("INSERT INTO department(code,name,parent_id,sort_no,remark,status) VALUES('HQ','澄链总部',NULL,0,'集团总部',1)");
+    long hq=db.queryForObject("SELECT id FROM department WHERE code='HQ'",Long.class);
+    String[][] kids={{"OPS","运营管理部","1"},{"PUR","采购部","2"},{"SAL","销售部","3"},{"WMS","仓储物流部","4"}};
+    for(String[] k:kids)db.update("INSERT INTO department(code,name,parent_id,sort_no,status) VALUES(?,?,?,?,1)",k[0],k[1],hq,Integer.parseInt(k[2]));
+    long wms=db.queryForObject("SELECT id FROM department WHERE code='WMS'",Long.class);
+    db.update("INSERT INTO department(code,name,parent_id,sort_no,status) VALUES('WMS-SH','上海仓储组',?,1,1)",wms);
+    db.update("UPDATE sys_user SET dept_id=(SELECT id FROM department WHERE code='HQ') WHERE username='admin' AND dept_id IS NULL");
+    db.update("UPDATE sys_user SET dept_id=(SELECT id FROM department WHERE code='OPS') WHERE username='manager' AND dept_id IS NULL");
+    db.update("UPDATE sys_user SET dept_id=(SELECT id FROM department WHERE code='PUR') WHERE username='operator' AND dept_id IS NULL");
+  }
   private void ensureOrderItemColumn(String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='order_item' AND COLUMN_NAME=?",Integer.class,name);if(n==null||n==0)db.execute("ALTER TABLE order_item ADD COLUMN "+name+" "+definition);}
   private void seedRolePermissions(){
     initializeRole("ADMIN",db.queryForList("SELECT permission_code FROM permission",String.class));

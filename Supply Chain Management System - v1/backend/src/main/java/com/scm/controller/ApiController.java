@@ -3,6 +3,9 @@ package com.scm.controller;
 import com.scm.security.SessionUser;
 import com.scm.service.PermissionService;
 import com.scm.service.ScmService;
+import com.scm.service.DepartmentService;
+import com.scm.service.ExportService;
+import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -26,17 +29,19 @@ public class ApiController {
   private final ScmService svc;
   private final MasterDataChangeService masterDataChanges;
   private final PermissionService perms;
+  private final DepartmentService departments;
+  private final ExportService exports;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
 
   @PostMapping("/auth/login") public Map<String,Object> login(@RequestBody Map<String,Object> b) {
     Map<String,Object> result=svc.login(String.valueOf(b.get("username")),String.valueOf(b.get("password")));
-    String token=Jwts.builder().subject(String.valueOf(result.get("userId"))).issuedAt(new Date()).expiration(new Date(System.currentTimeMillis()+hours*3600000)).signWith(Keys.hmacShaKeyFor(key)).compact();
+    String token=Jwts.builder().subject(String.valueOf(result.get("userId"))).claim("tv",result.get("tokenVersion")).issuedAt(new Date()).expiration(new Date(System.currentTimeMillis()+hours*3600000)).signWith(Keys.hmacShaKeyFor(key)).compact();
     return ok(Map.of("token",token,"user",result.get("user")));
   }
   @GetMapping("/auth/me") public Map<String,Object> me(@AuthenticationPrincipal SessionUser u) { return ok(svc.me(u)); }
@@ -100,12 +105,23 @@ public class ApiController {
   @DeleteMapping("/notifications") @PreAuthorize("@permissionService.has(authentication, 'notification:read')") public Map<String,Object> clearNotifications(@AuthenticationPrincipal SessionUser u) { svc.clearNotifications(u.id()); return ok(Map.of("ok",true)); }
   @PostMapping("/notifications/read-all") @PreAuthorize("@permissionService.has(authentication, 'notification:read')") public Map<String,Object> readAll(@AuthenticationPrincipal SessionUser u) { svc.readAll(u.id()); return ok(Map.of("ok",true)); }
   @GetMapping("/reports/overview") @PreAuthorize("@permissionService.has(authentication, 'report:view')") public Map<String,Object> report() { return ok(svc.report()); }
+  @PostMapping("/export/{module}") public org.springframework.http.ResponseEntity<byte[]> exportModule(@AuthenticationPrincipal SessionUser u,@PathVariable String module,@RequestBody(required=false) Map<String,Object> b) {
+    List<Long> ids=null;if(b!=null&&b.get("ids") instanceof List<?> xs){ids=new java.util.ArrayList<>();for(Object x:xs)ids.add(Long.valueOf(String.valueOf(x)));}
+    ExportService.Result r=exports.export(u,module,ids);
+    return org.springframework.http.ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=export.xlsx").contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).body(r.bytes());
+  }
   @GetMapping("/reports/export") @PreAuthorize("@permissionService.has(authentication, 'report:export')") public void export(@AuthenticationPrincipal SessionUser u,HttpServletResponse response,@RequestParam(required=false)String keyword,@RequestParam(required=false)Long warehouseId)throws IOException {
     if(warehouseId!=null)require(u,"warehouse:view");
     response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); response.setHeader(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=inventory-report.xlsx");
-    try(Workbook wb=new XSSFWorkbook()) { Sheet s=wb.createSheet("库存报表"); Row h=s.createRow(0); String[] headers={"商品编码","商品名称","单位","当前库存","安全库存","库存金额"}; for(int c=0;c<headers.length;c++)h.createCell(c).setCellValue(headers[c]); int r=1; for(Map<String,Object> row:svc.reportRows(keyword,warehouseId)){Row x=s.createRow(r++);x.createCell(0).setCellValue(String.valueOf(row.get("code")));x.createCell(1).setCellValue(String.valueOf(row.get("name")));x.createCell(2).setCellValue(String.valueOf(row.get("unit")));x.createCell(3).setCellValue(Double.parseDouble(String.valueOf(row.get("quantity"))));x.createCell(4).setCellValue(Double.parseDouble(String.valueOf(row.get("safety_stock"))));x.createCell(5).setCellValue(Double.parseDouble(String.valueOf(row.get("amount"))));} for(int c=0;c<headers.length;c++)s.autoSizeColumn(c); wb.write(response.getOutputStream()); }
+    String by=u.realName()==null||u.realName().isBlank()?u.username():u.realName();
+    response.getOutputStream().write(ExcelExporter.build("库存报表","库存报表",List.of(ExcelExporter.Col.text("商品编码","code",16),ExcelExporter.Col.text("商品名称","name",26),ExcelExporter.Col.text("单位","unit",8),ExcelExporter.Col.decimal("当前库存","quantity",12),ExcelExporter.Col.decimal("安全库存","safety_stock",12),ExcelExporter.Col.money("库存金额","amount",14)),svc.reportRows(keyword,warehouseId),by));
   }
-  @GetMapping("/users") @PreAuthorize("@permissionService.has(authentication, 'user:view')") public Map<String,Object> users(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String keyword,@RequestParam(required=false)String role,@RequestParam(required=false)String status) { return ok(svc.users(u,keyword,role,status)); }
+  @GetMapping("/users") @PreAuthorize("@permissionService.has(authentication, 'user:view')") public Map<String,Object> users(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String keyword,@RequestParam(required=false)String role,@RequestParam(required=false)String status,@RequestParam(required=false)String deptId) { return ok(svc.users(u,keyword,role,status,deptId)); }
+  @GetMapping("/departments") @PreAuthorize("@permissionService.has(authentication, 'department:view')") public Map<String,Object> departments(@RequestParam(required=false)String keyword,@RequestParam(required=false)String status) { return ok(departments.list(keyword,status)); }
+  @GetMapping("/departments/options") public Map<String,Object> departmentOptions() { return ok(departments.options()); }
+  @PostMapping("/departments") public Map<String,Object> addDepartment(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object>b) { return ok(departments.save(u,null,b)); }
+  @PutMapping("/departments/{id}") public Map<String,Object> editDepartment(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object>b) { return ok(departments.save(u,id,b)); }
+  @DeleteMapping("/departments/{id}") public Map<String,Object> delDepartment(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(departments.delete(u,id)); }
   @GetMapping("/users/action-targets") public Map<String,Object> userActionTargets(@AuthenticationPrincipal SessionUser u) { return ok(svc.userActionTargets(u)); }
   @PostMapping("/users") public Map<String,Object> addUser(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object>b) { return ok(svc.saveUser(u,b,null)); }
   @PutMapping("/users/{id}") public Map<String,Object> editUser(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object>b) { return ok(svc.saveUser(u,b,id)); }
@@ -118,5 +134,5 @@ public class ApiController {
   @GetMapping("/permissions/roles/{role}") @PreAuthorize("hasRole('ADMIN') and @permissionService.has(authentication, 'user:assign_perm')") public Map<String,Object> rolePermissions(@PathVariable String role) { return ok(Map.of("role",role,"permissions",perms.rolePermissions(role))); }
   @PutMapping("/permissions/roles/{role}") public Map<String,Object> saveRolePermissions(@AuthenticationPrincipal SessionUser u,@PathVariable String role,@RequestBody Map<String,Object>b) { return ok(svc.saveRolePermissions(u,role,b)); }
   @GetMapping("/audit-logs") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> auditLogs(@RequestParam(required=false)String username,@RequestParam(required=false)String module,@RequestParam(required=false)String action,@RequestParam(required=false)String from,@RequestParam(required=false)String to,@RequestParam(required=false)String keyword) { return ok(svc.auditLogs(username,module,action,from,to,keyword)); }
-  @GetMapping("/audit-logs/export") @PreAuthorize("hasRole('ADMIN')") public void exportAuditLogs(HttpServletResponse response,@RequestParam(required=false)String username,@RequestParam(required=false)String module,@RequestParam(required=false)String action,@RequestParam(required=false)String from,@RequestParam(required=false)String to,@RequestParam(required=false)String keyword)throws IOException { response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");response.setHeader(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=audit-logs.xlsx");try(Workbook wb=new XSSFWorkbook()){Sheet sheet=wb.createSheet("操作日志");String[] headers={"操作人","时间","模块","动作","关联记录","详情","IP"};Row head=sheet.createRow(0);for(int i=0;i<headers.length;i++)head.createCell(i).setCellValue(headers[i]);int rowIndex=1;for(Map<String,Object> item:svc.auditLogs(username,module,action,from,to,keyword)){Row row=sheet.createRow(rowIndex++);row.createCell(0).setCellValue(String.valueOf(item.getOrDefault("operator_name","")));row.createCell(1).setCellValue(String.valueOf(item.getOrDefault("created_at","")));row.createCell(2).setCellValue(String.valueOf(item.getOrDefault("module","")));row.createCell(3).setCellValue(String.valueOf(item.getOrDefault("action","")));row.createCell(4).setCellValue(String.valueOf(item.getOrDefault("resource_id","")));row.createCell(5).setCellValue(String.valueOf(item.getOrDefault("detail","")));row.createCell(6).setCellValue(String.valueOf(item.getOrDefault("ip","")));}for(int i=0;i<headers.length;i++)sheet.autoSizeColumn(i);wb.write(response.getOutputStream());}}
+  @GetMapping("/audit-logs/export") @PreAuthorize("hasRole('ADMIN')") public void exportAuditLogs(HttpServletResponse response,@RequestParam(required=false)String username,@RequestParam(required=false)String module,@RequestParam(required=false)String action,@RequestParam(required=false)String from,@RequestParam(required=false)String to,@RequestParam(required=false)String keyword)throws IOException { response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");response.setHeader(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=audit-logs.xlsx");response.getOutputStream().write(ExcelExporter.build("操作日志","操作日志",List.of(ExcelExporter.Col.text("操作人","operator_name",14),ExcelExporter.Col.time("时间","created_at",18),ExcelExporter.Col.text("模块","module",14),ExcelExporter.Col.text("动作","action",14),ExcelExporter.Col.text("关联记录","resource_id",12),ExcelExporter.Col.text("详情","detail",40),ExcelExporter.Col.text("IP","ip",16)),svc.auditLogs(username,module,action,from,to,keyword),"系统管理员"));}
 }

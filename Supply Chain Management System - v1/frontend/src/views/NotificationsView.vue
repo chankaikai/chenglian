@@ -13,7 +13,7 @@ async function markUnread(row:any){if(row.is_read)await api('post',`/notificatio
 async function readAll(){await api('post','/notifications/read-all');rows.value.forEach(x=>x.is_read=1);unread.value=0;emit('refresh-notifications');ElMessage.success('全部通知已标记为已读')}
 async function clearOne(row:any){try{await ElMessageBox.confirm('确认清除这条通知？','清除通知',{type:'warning'});await api('delete',`/notifications/${row.id}`);rows.value=rows.value.filter(x=>x.id!==row.id);if(!row.is_read)unread.value=Math.max(0,unread.value-1);emit('refresh-notifications')}catch{}}
 async function clearAll(){try{await ElMessageBox.confirm('确认清除全部通知？此操作不可恢复。','清除通知',{type:'warning'});await api('delete','/notifications');rows.value=[];unread.value=0;emit('refresh-notifications');ElMessage.success('通知已清除')}catch{}}
-async function openNotification(row:any){if(!row.is_read&&auth.hasPermission('notification:read'))await read(row);if(row.type==='APPROVAL'){router.push('/approvals');return}if(row.ref_id){try{const order:any=await api('get',`/orders/${row.ref_id}`);router.push(order.order_type==='PURCHASE'?'/purchase':'/sales');return}catch{}}router.push('/notifications')}
+async function openNotification(row:any){if(!row.is_read&&auth.hasPermission('notification:read'))await read(row);if(row.type==='APPROVAL'){router.push('/approvals');return}if(row.type==='MASTER_CHANGE'){router.push('/change-requests');return}if(row.ref_id){try{const order:any=await api('get',`/orders/${row.ref_id}`);router.push(order.order_type==='PURCHASE'?'/purchase':'/sales');return}catch{}}router.push('/notifications')}
 onMounted(load)
 </script>
 <template>

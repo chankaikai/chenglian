@@ -30,9 +30,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     String header = request.getHeader("Authorization");
     if (header != null && header.startsWith("Bearer ")) {
       try {
-        long id = Long.parseLong(Jwts.parser().verifyWith(Keys.hmacShaKeyFor(key)).build().parseSignedClaims(header.substring(7)).getPayload().getSubject());
+        io.jsonwebtoken.Claims claims = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(key)).build().parseSignedClaims(header.substring(7)).getPayload();
+        long id = Long.parseLong(claims.getSubject());
+        Number tv = claims.get("tv", Number.class);
         SessionUser user = service.activeUser(id);
-        if (user != null) {
+        if (user != null && (tv == null ? 0 : tv.intValue()) == service.tokenVersion(id)) {
           SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null, java.util.List.of(new SimpleGrantedAuthority("ROLE_" + user.role()))));
           String path = request.getRequestURI();
           if (user.mustChangePassword() && !path.endsWith("/auth/me") && !path.endsWith("/auth/change-password")) {

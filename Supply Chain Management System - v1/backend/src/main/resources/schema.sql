@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS audit_log (id BIGINT PRIMARY KEY AUTO_INCREMENT, user
 CREATE TABLE IF NOT EXISTS idempotency_record (request_key VARCHAR(120) PRIMARY KEY, user_id BIGINT NOT NULL, operation VARCHAR(30) NOT NULL, order_id BIGINT NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX idx_idempotency_order(order_id));
 CREATE TABLE IF NOT EXISTS stock_reservation (id BIGINT PRIMARY KEY AUTO_INCREMENT, order_id BIGINT NOT NULL, warehouse_id BIGINT NOT NULL, product_id BIGINT NOT NULL, quantity DECIMAL(18,3) NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'ACTIVE', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, released_at DATETIME NULL, INDEX idx_reservation_stock(warehouse_id,product_id,status), INDEX idx_reservation_order(order_id,status));
 
+CREATE TABLE IF NOT EXISTS department (id BIGINT PRIMARY KEY AUTO_INCREMENT, code VARCHAR(30) NOT NULL UNIQUE, name VARCHAR(60) NOT NULL, parent_id BIGINT NULL, sort_no INT NOT NULL DEFAULT 0, remark VARCHAR(200) NULL, status TINYINT NOT NULL DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, INDEX idx_department_parent(parent_id));
+
 INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES
 ('user:view','系统与用户','查看用户列表'),('user:create','系统与用户','创建用户'),('user:edit','系统与用户','编辑用户'),('user:disable','系统与用户','启用/禁用用户'),('user:reset_pwd','系统与用户','重置密码'),('user:assign_role','系统与用户','分配角色'),('user:assign_perm','系统与用户','分配细粒度权限'),
 ('product:view','基础资料','查看商品'),('product:create','基础资料','创建商品'),('product:edit','基础资料','编辑商品'),('product:delete','基础资料','删除商品'),('product:enable','基础资料','启用/停用商品'),('product:history','基础资料','查看商品历史'),
@@ -30,4 +32,4 @@ INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUE
 ('approval:view','审批','查看审批'),('approval:approve','审批','批准'),('approval:reject','审批','驳回'),('audit:view','系统与用户','查看操作日志'),('audit:export','系统与用户','导出操作日志'),
 ('inventory:view','库存','查看库存'),('inventory:movement','库存','查看库存流水'),('inventory:warning','库存','查看库存预警'),
 ('notification:view','通知与报表','查看通知'),('notification:read','通知与报表','处理通知'),('report:view','通知与报表','查看报表'),('report:export','通知与报表','导出报表'),('dashboard:view','工作台','查看工作台');
-
+INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('department:view','系统与用户','查看部门'),('department:create','系统与用户','创建部门'),('department:edit','系统与用户','编辑部门'),('department:delete','系统与用户','删除部门');

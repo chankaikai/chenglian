@@ -2,6 +2,8 @@
 import { computed,onMounted,ref,watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
+import { useSelection } from '../composables/useSelection'
+import SelectBar from '../components/SelectBar.vue'
 import { useAuth } from '../stores/auth'
 import { ElMessage,ElMessageBox } from 'element-plus'
 import { Plus,Refresh,Edit,Delete,View,Remove,CircleCheck } from '@element-plus/icons-vue'
@@ -12,6 +14,7 @@ const config:any={products:{title:'商品档案',desc:'维护商品编码、价�
 const conf=computed(()=>config[resource.value]||config.products)
 const shownRows=computed(()=>isProduct.value?rows.value.filter(row=>viewMode.value==='history'?Number(row.status)===0:Number(row.status)!==0):rows.value)
 const visibleRows=computed(()=>shownRows.value.filter(row=>{const text=(isProduct.value&&viewMode.value==='history'?historyKeyword.value:search.value).trim().toLowerCase(),actor=historyOperator.value.trim().toLowerCase(),stamp=String(row.cancelled_at||row.updated_at||row.created_at||'').replace('T',' ').slice(0,10);return(!text||[row.code,row.name,row.contact,row.phone,row.address].some(x=>String(x||'').toLowerCase().includes(text)))&&(!statusFilter.value||String(row.status)===statusFilter.value)&&(viewMode.value!=='history'||(!actor||String(row.operator_name||'').toLowerCase().includes(actor))&&(!historyRange.value?.length||(stamp>=historyRange.value[0]&&stamp<=historyRange.value[1])))}))
+const sel=useSelection(visibleRows)
 const detailTitle=computed(()=>isProduct.value?'查看商品档案':isPartner.value?`查看${type.value==='SUPPLIER'?'供应商':'客户'}`:'查看仓库档案')
 const detailFields=computed(()=>{const row=detailRow.value||{};const definitions=isProduct.value?[['code','商品编码'],['name','商品名称'],['category','商品分类'],['unit','计量单位'],['purchase_price','采购价'],['sale_price','销售价'],['safety_stock','安全库存'],['status','状态']]:isPartner.value?[['code','伙伴编码'],['name',type.value==='SUPPLIER'?'供应商名称':'客户名称'],['type','伙伴类型'],['contact','联系人'],['phone','联系电话'],['address','联系地址'],['status','状态']]:[['code','仓库编码'],['name','仓库名称'],['address','仓库地址'],['status','状态']];return definitions.map(([key,label])=>({key,label,value:key==='status'?(Number(row[key])?'启用':'停用'):row[key]}))})
 function notice(res:any,done:string){if(res&&res.pendingApproval){ElMessage.info(`已提交审批，等待${res.reviewerRole==='ADMIN'?'管理员':'经理'}复核（申请号 ${res.requestNo}），通过后才会生效`);return true}ElMessage.success(done);return false}
@@ -32,7 +35,9 @@ watch(resource,()=>{viewMode.value=auth.hasPermission('product:view')?'current':
       <div v-if="canView&&!(isProduct&&viewMode==='history')" class="resource-filters"><el-input v-model="search" clearable placeholder="搜索编码、名称、联系人、电话或地址"/><el-select v-model="statusFilter" clearable placeholder="全部状态"><el-option label="启用" value="1"/><el-option label="停用" value="0"/></el-select><el-button @click="load"><el-icon><Refresh/></el-icon>筛选</el-button></div>
       <div v-if="isProduct&&viewMode==='history'" class="history-filters"><el-input v-model="historyKeyword" clearable placeholder="按商品编码或名称筛选"/><el-input v-model="historyOperator" clearable placeholder="按停用人筛选"/><el-date-picker v-model="historyRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="停用开始日期" end-placeholder="停用结束日期"/><el-button @click="historyKeyword='';historyOperator='';historyRange=[]"><el-icon><Refresh/></el-icon>清除</el-button></div>
       <div v-if="isPartner" class="resource-tabs"><el-radio-group v-model="type"><el-radio-button value="SUPPLIER">供应商</el-radio-button><el-radio-button value="CUSTOMER">客户</el-radio-button></el-radio-group></div>
+      <SelectBar v-if="canView" :sel="sel" :rows="visibleRows" :module="resource" :title="conf.title"/>
       <el-table v-loading="loading" :data="visibleRows" class="glass-table" style="width:100%" empty-text="暂无资料">
+        <el-table-column v-if="canView" width="48"><template #header><el-checkbox :model-value="sel.allSelected" :indeterminate="sel.some" @change="sel.toggleAll()"/></template><template #default="s"><el-checkbox :model-value="sel.isSelected(s.row)" @change="(v:any)=>sel.toggle(s.row,!!v)"/></template></el-table-column>
         <el-table-column v-if="isProduct||isPartner" prop="code" :label="isPartner?'伙伴编码':'商品编码'" width="135"/>
         <el-table-column prop="name" :label="isProduct?'商品名称':resource==='warehouses'?'仓库名称':type==='SUPPLIER'?'供应商名称':'客户名称'" min-width="150"/>
         <el-table-column v-if="isProduct" prop="category" label="分类"/><el-table-column v-if="isProduct" prop="unit" label="单位" width="75"/><el-table-column v-if="isProduct" prop="purchase_price" label="采购价"/><el-table-column v-if="isProduct" prop="sale_price" label="销售价"/><el-table-column v-if="isProduct" label="安全库存"><template #default="s">{{s.row.safety_stock}} {{s.row.unit}}</template></el-table-column>

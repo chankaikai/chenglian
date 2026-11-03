@@ -13,6 +13,8 @@ import ReportsView from '../views/ReportsView.vue'
 import UsersView from '../views/UsersView.vue'
 import ForbiddenView from '../views/ForbiddenView.vue'
 import AuditLogsView from '../views/AuditLogsView.vue'
+import DepartmentsView from '../views/DepartmentsView.vue'
+import ChangeRequestsView from '../views/ChangeRequestsView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta { title?: string; type?: 'PURCHASE'|'SALE'; resource?: string; permission?: string; permissions?: string[]; adminOnly?: boolean }
@@ -33,6 +35,8 @@ const router=createRouter({history:createWebHistory(),routes:[
     {path:'notifications',component:NotificationsView,meta:{title:'通知中心',permissions:['notification:view','notification:read']}},
     {path:'reports',component:ReportsView,meta:{title:'报表中心',permissions:['report:view','report:export']}},
     {path:'users',component:UsersView,meta:{title:'用户管理',permissions:['user:view','user:create','user:edit','user:disable','user:reset_pwd','user:assign_role','user:assign_perm']}},
+    {path:'departments',component:DepartmentsView,meta:{title:'部门管理',permissions:['department:view','department:create','department:edit','department:delete']}},
+    {path:'change-requests',component:ChangeRequestsView,meta:{title:'资料审批'}},
     {path:'audit-logs',component:AuditLogsView,meta:{title:'操作日志',adminOnly:true}},
     {path:'forbidden',component:ForbiddenView,meta:{title:'无权访问'}}
   ]},
