@@ -99,6 +99,35 @@ public final class ExcelExporter {
     } catch (java.io.IOException e) { throw new IllegalStateException("生成 Excel 失败", e); }
   }
 
+  /** 操作日志专用版式：列顺序固定，短列居中，详情左对齐并自动换行，表头浅灰底加粗居中。 */
+  public static byte[] buildAuditSheet(List<Map<String, Object>> rows) {
+    try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      Sheet sheet = wb.createSheet("操作日志");
+      XSSFColor line = rgb(0xC9, 0xD3, 0xE6);
+      XSSFFont headFont = font(wb, 11, true, rgb(0x22, 0x2B, 0x45)), bodyFont = font(wb, 10, false, rgb(0x22, 0x2B, 0x45));
+      XSSFCellStyle head = base(wb, rgb(0xEE, 0xEE, 0xEE), headFont, HorizontalAlignment.CENTER, true, line);
+      XSSFCellStyle center = base(wb, rgb(255, 255, 255), bodyFont, HorizontalAlignment.CENTER, true, line);
+      XSSFCellStyle left = base(wb, rgb(255, 255, 255), bodyFont, HorizontalAlignment.LEFT, true, line);
+      String[] headers = { "时间", "操作人", "角色", "模块", "动作", "对象", "详情", "IP" };
+      int[] widths = { 20, 14, 10, 14, 14, 12, 70, 16 };
+      Row h = sheet.createRow(0); h.setHeightInPoints(24);
+      for (int c = 0; c < headers.length; c++) { Cell cell = h.createCell(c); cell.setCellValue(headers[c]); cell.setCellStyle(head); sheet.setColumnWidth(c, widths[c] * 256 + 512); }
+      DateTimeFormatter full = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+      int r = 1;
+      for (Map<String, Object> row : rows) {
+        Row x = sheet.createRow(r++);
+        Object t = row.get("created_at");
+        String time = t instanceof java.sql.Timestamp ts ? ts.toLocalDateTime().format(full) : t instanceof LocalDateTime ldt ? ldt.format(full) : String.valueOf(t == null ? "" : t).replace('T', ' ');
+        String[] values = { time, str(row.get("operator_name")), str(row.get("role_label")), str(row.get("module_label")), str(row.get("action_label")), str(row.get("object")), str(row.get("detail")), str(row.get("ip")) };
+        for (int c = 0; c < values.length; c++) { Cell cell = x.createCell(c); cell.setCellValue(values[c]); cell.setCellStyle(c == 6 ? left : center); }
+      }
+      sheet.createFreezePane(0, 1);
+      wb.write(out);
+      return out.toByteArray();
+    } catch (java.io.IOException e) { throw new IllegalStateException("生成 Excel 失败", e); }
+  }
+  private static String str(Object o) { return o == null ? "" : String.valueOf(o); }
+
   private static String time(Object v) {
     if (v instanceof java.sql.Timestamp t) return t.toLocalDateTime().format(TS);
     if (v instanceof LocalDateTime t) return t.format(TS);

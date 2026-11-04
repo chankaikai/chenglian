@@ -72,6 +72,8 @@ public class AuditLogger {
     } catch (Exception e) { return ""; }
   }
 
+  private static final Pattern PHONE_IN_TEXT = Pattern.compile("(?<!\\d)(1[3-9]\\d)\\d{4}(\\d{4})(?!\\d)");
+  public static String maskPhonesInText(String text) { return text == null ? "" : PHONE_IN_TEXT.matcher(text).replaceAll("$1****$2"); }
   /** 手机号打码：13812341234 → 138****1234；用于导出和日志展示。 */
   public static String maskPhone(String phone) {
     if (phone == null) return "";
