@@ -15,9 +15,12 @@ const fieldLabels:Record<string,string>={id:'记录 ID',product_id:'商品 ID',w
 const detailEntries=computed(()=>Object.entries(detailRow.value||{}).map(([key,value])=>({key,label:fieldLabels[key]||key,value})))
 function view(row:any,title:string){detailRow.value=row;detailTitle.value=title;detailOpen.value=true}
 function format(value:any){return value==null||value===''?'—':String(value).replace('T',' ').slice(0,19)}
-async function loadMoves(){moves.value=await api('get','/inventory/movements',undefined,{keyword:moveFilter.value.keyword||undefined,type:moveFilter.value.type||undefined,from:moveRange.value?.[0]||undefined,to:moveRange.value?.[1]||undefined})}
+const movePage=ref(1),moveSize=ref(20),moveTotal=ref(0);let moveTimer:any=0
+async function loadMoves(){const d:any=await api('get','/inventory/movements',undefined,{keyword:moveFilter.value.keyword||undefined,type:moveFilter.value.type||undefined,from:moveRange.value?.[0]||undefined,to:moveRange.value?.[1]||undefined,page:movePage.value,size:moveSize.value});moves.value=d.items;moveTotal.value=d.total}
+function reloadMoves(){movePage.value=1;void loadMoves()}
 async function load(){loading.value=true;try{if(active.value==='balance'&&auth.hasPermission('inventory:view'))balance.value=await api('get','/inventory');if(active.value==='batches'&&auth.hasPermission('inventory:view'))batches.value=await api('get','/inventory/batches');if(active.value==='moves'&&auth.hasPermission('inventory:movement'))await loadMoves();if(active.value==='history'&&auth.hasPermission('inventory:view'))history.value=await api('get','/inventory/history');if(active.value==='warnings'&&auth.hasPermission('inventory:warning'))warnings.value=await api('get','/inventory/warnings')}finally{loading.value=false}}
-watch(active,load);onMounted(load)
+watch(active,load);watch(()=>moveFilter.value.keyword,()=>{clearTimeout(moveTimer);moveTimer=setTimeout(reloadMoves,300)})
+onMounted(load)
 </script>
 <template>
   <div class="page">
@@ -36,8 +39,9 @@ watch(active,load);onMounted(load)
           <div v-if="!batches.length&&!loading" class="empty-state"><b>暂无入库批次</b><span>批次按入库时间排列，销售出库将遵循 FIFO</span></div>
         </el-tab-pane>
         <el-tab-pane v-if="auth.hasPermission('inventory:movement')" name="moves"><template #label><span class="tab-label"><el-icon><ArrowDownRight/></el-icon>库存流水</span></template>
-          <div class="movement-filters"><el-input v-model="moveFilter.keyword" clearable placeholder="搜索流水号、单号、商品、仓库、操作人" @keyup.enter="loadMoves"/><el-select v-model="moveFilter.type" clearable placeholder="全部类型" @change="loadMoves"><el-option label="入库" value="IN"/><el-option label="出库" value="OUT"/></el-select><el-date-picker v-model="moveRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" @change="loadMoves"/><el-button @click="loadMoves"><el-icon><Refresh/></el-icon>筛选</el-button></div>
+          <div class="movement-filters"><el-input v-model="moveFilter.keyword" clearable placeholder="搜索流水号、单号、商品、仓库、操作人" /><el-select v-model="moveFilter.type" clearable placeholder="全部类型" @change="reloadMoves"><el-option label="入库" value="IN"/><el-option label="出库" value="OUT"/></el-select><el-date-picker v-model="moveRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" @change="reloadMoves"/><el-button @click="reloadMoves"><el-icon><Refresh/></el-icon>筛选</el-button></div>
           <el-table v-loading="loading" :data="moves" class="glass-table" style="width:100%" empty-text="暂无库存流水"><el-table-column prop="movement_no" label="流水编号" min-width="190"/><el-table-column prop="ref_order_no" label="来源单据" min-width="145"/><el-table-column prop="product_name" label="商品"/><el-table-column prop="warehouse_name" label="仓库"/><el-table-column label="变动数量"><template #default="s"><span :style="{color:s.row.quantity>0?'#24a779':'#df6875',fontWeight:700}"><el-icon><component :is="s.row.quantity>0?ArrowDownRight:ArrowUpRight"/></el-icon> {{s.row.quantity}} {{s.row.unit}}</span></template></el-table-column><el-table-column prop="batch_no" label="批次编号"/><el-table-column prop="operator_name" label="操作人"/><el-table-column prop="created_at" label="发生时间" min-width="155"/><el-table-column label="操作" width="105" fixed="right"><template #default="s"><div class="table-actions"><el-button text type="primary" @click="view(s.row,'库存流水详情')"><el-icon><View/></el-icon>查看</el-button></div></template></el-table-column></el-table>
+          <el-pagination v-if="moveTotal>0" v-model:current-page="movePage" v-model:page-size="moveSize" :total="moveTotal" :page-sizes="[20,50,100]" layout="total, sizes, prev, pager, next" background style="margin-top:14px;justify-content:flex-end" @current-change="loadMoves" @size-change="reloadMoves"/>
           <div v-if="!moves.length&&!loading" class="empty-state"><b>暂无流水记录</b><span>所有入库和出库操作都会留下不可变记录</span></div>
         </el-tab-pane>
         <el-tab-pane v-if="auth.hasPermission('inventory:view')" name="history" label="历史记录">

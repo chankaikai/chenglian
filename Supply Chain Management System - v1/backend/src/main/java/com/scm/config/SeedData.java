@@ -26,6 +26,14 @@ public class SeedData implements CommandLineRunner {
     if(pidIdx==null||pidIdx==0)db.execute("CREATE UNIQUE INDEX uk_user_public_id_key ON sys_user(public_id_key)");
     ensureDepartmentColumn("manager_id", "BIGINT NULL");
     ensureOrderItemColumn("shipped_qty", "DECIMAL(18,3) NOT NULL DEFAULT 0");
+    ensureIndex("biz_order","idx_order_created","created_at,id");
+    ensureIndex("biz_order","idx_order_status_created","status,created_at");
+    ensureIndex("biz_order","idx_order_creator_created","created_by,created_at");
+    ensureIndex("stock_movement","idx_movement_created","created_at,id");
+    ensureIndex("audit_log","idx_audit_created","created_at,id");
+    ensureIndex("audit_log","idx_audit_user","user_id");
+    ensureIndex("master_data_change_request","idx_master_change_requester","requester_id,created_at");
+    ensureIndex("sys_user","idx_user_phone","phone");
     seedRolePermissions();
     // One-time upgrade for existing databases; later template edits remain authoritative.
     Integer managerAccessMigrated=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='manager-user-workspace-v1'",Integer.class);
@@ -102,6 +110,7 @@ public class SeedData implements CommandLineRunner {
       }
     }
   }
+  private void ensureIndex(String table,String name,String columns){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME=?",Integer.class,table,name);if(n==null||n==0)db.execute("CREATE INDEX "+name+" ON "+table+"("+columns+")");}
   private void ensureDepartmentColumn(String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='department' AND COLUMN_NAME=?",Integer.class,name);if(n==null||n==0)db.execute("ALTER TABLE department ADD COLUMN "+name+" "+definition);}
   private void ensureOrderItemColumn(String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='order_item' AND COLUMN_NAME=?",Integer.class,name);if(n==null||n==0)db.execute("ALTER TABLE order_item ADD COLUMN "+name+" "+definition);}
   private void seedRolePermissions(){
