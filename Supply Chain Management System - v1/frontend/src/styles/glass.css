@@ -350,3 +350,8 @@ body:before{
 @keyframes live-pulse{0%,100%{box-shadow:0 0 0 3px rgba(50,185,136,.1)}50%{box-shadow:0 0 0 5px rgba(50,185,136,.16)}}
 @media(max-width:700px){.supply-scene{height:160px;margin-top:11px;border-radius:19px}.scene-node{min-height:48px;padding:7px 8px;gap:7px;border-radius:13px}.scene-node-icon{width:28px;height:28px;border-radius:9px;font-size:14px}.scene-node b{font-size:9px}.scene-node small{font-size:7px}.scene-core{top:29%}.scene-core-mark{border-radius:11px;font-size:15px}.scene-live{font-size:7px}}
 @media(max-width:390px){.supply-scene{height:145px}.scene-node{width:118px}.scene-node-purchase{left:-3px}.scene-node-stock,.scene-node-delivery{right:-3px}.scene-node small{display:none}.scene-core{left:40%;width:72px}}
+
+/* 侧边栏固定在视口内，长页面滚动时不随内容上移；菜单过长时侧边栏自身滚动 */
+.sidebar{position:sticky;top:18px;align-self:flex-start;height:calc(100vh - 36px);min-height:0;overflow-y:auto;overflow-x:hidden}
+.sidebar .side-menu{flex:1 1 auto;min-height:0}
+@media(max-width:700px){.sidebar{top:9px;height:calc(100vh - 18px);min-height:0}}
