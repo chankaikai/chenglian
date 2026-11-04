@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS login_attempt (username_key VARCHAR(100) NOT NULL, ip
 
 CREATE TABLE IF NOT EXISTS user_department (user_id BIGINT NOT NULL, dept_id BIGINT NOT NULL, joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,dept_id), INDEX idx_user_department_dept(dept_id));
 
+CREATE TABLE IF NOT EXISTS user_public_id_history (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, old_public_id VARCHAR(20) NULL, new_public_id VARCHAR(20) NOT NULL, changed_by BIGINT NULL, changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, frozen_until DATETIME NOT NULL, INDEX idx_pid_history_user(user_id), INDEX idx_pid_history_old(old_public_id,frozen_until));
+
 INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES
 ('user:view','系统与用户','查看用户列表'),('user:create','系统与用户','创建用户'),('user:edit','系统与用户','编辑用户'),('user:disable','系统与用户','启用/禁用用户'),('user:reset_pwd','系统与用户','重置密码'),('user:assign_role','系统与用户','分配角色'),('user:assign_perm','系统与用户','分配细粒度权限'),
 ('product:view','基础资料','查看商品'),('product:create','基础资料','创建商品'),('product:edit','基础资料','编辑商品'),('product:delete','基础资料','删除商品'),('product:enable','基础资料','启用/停用商品'),('product:history','基础资料','查看商品历史'),

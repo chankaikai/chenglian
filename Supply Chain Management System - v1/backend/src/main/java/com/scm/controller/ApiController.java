@@ -4,6 +4,7 @@ import com.scm.security.SessionUser;
 import com.scm.service.PermissionService;
 import com.scm.service.ScmService;
 import com.scm.service.DepartmentService;
+import com.scm.service.PublicIdService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
@@ -31,10 +32,11 @@ public class ApiController {
   private final PermissionService perms;
   private final DepartmentService departments;
   private final ExportService exports;
+  private final PublicIdService publicIds;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
@@ -47,6 +49,10 @@ public class ApiController {
   @GetMapping("/auth/me") public Map<String,Object> me(@AuthenticationPrincipal SessionUser u) { return ok(svc.me(u)); }
   @PostMapping("/auth/change-password") public Map<String,Object> changePassword(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(svc.changePassword(u,b)); }
   @GetMapping("/profile") public Map<String,Object> profile(@AuthenticationPrincipal SessionUser u) { return ok(svc.profile(u.id())); }
+  @GetMapping("/profile/overview") public Map<String,Object> profileOverview(@AuthenticationPrincipal SessionUser u) { return ok(publicIds.overview(u.id())); }
+  @PutMapping("/profile/public-id") public Map<String,Object> changeMyPublicId(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(publicIds.change(u,u.id(),String.valueOf(b.get("publicId")))); }
+  @PutMapping("/users/{id}/public-id") public Map<String,Object> changeUserPublicId(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object> b) { return ok(publicIds.change(u,id,String.valueOf(b.get("publicId")))); }
+  @GetMapping("/users/{id}/public-id-history") public Map<String,Object> publicIdHistory(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(publicIds.history(u,id)); }
   @PutMapping("/profile") public Map<String,Object> saveProfile(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(svc.saveProfile(u,u.id(),b)); }
   @GetMapping("/users/{id}/profile") public Map<String,Object> targetProfile(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { Map<String,Object> target=svc.profile(id);boolean allowed=u.id()==id||"ADMIN".equals(u.role())||("MANAGER".equals(u.role())&&"OPERATOR".equals(target.get("role"))&&(perms.has(u,"user:view")||perms.has(u,"user:edit")));if(!allowed)throw new AccessDeniedException("forbidden");return ok(target); }
   @PutMapping("/users/{id}/profile") public Map<String,Object> saveTargetProfile(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object> b) { return ok(svc.saveProfile(u,id,b)); }

@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class SeedData implements CommandLineRunner {
-  private final JdbcTemplate db; private final PasswordEncoder encoder;
-  public SeedData(JdbcTemplate db, PasswordEncoder encoder){this.db=db;this.encoder=encoder;}
+  private final JdbcTemplate db; private final PasswordEncoder encoder; private final com.scm.service.PublicIdService publicIds;
+  public SeedData(JdbcTemplate db, PasswordEncoder encoder, com.scm.service.PublicIdService publicIds){this.db=db;this.encoder=encoder;this.publicIds=publicIds;}
   @Override public void run(String... args) {
     ensureUserColumn("phone", "VARCHAR(30) NULL");
     ensureUserColumn("employee_no", "VARCHAR(40) NULL");
@@ -20,6 +20,10 @@ public class SeedData implements CommandLineRunner {
     ensureUserColumn("dept_id", "BIGINT NULL");
     ensureUserColumn("public_id", "VARCHAR(20) NULL");
     ensureUserColumn("job_title", "VARCHAR(50) NULL");
+    ensureUserColumn("public_id_key", "VARCHAR(20) NULL");
+    ensureUserColumn("public_id_changed_at", "DATETIME NULL");
+    Integer pidIdx=db.queryForObject("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND INDEX_NAME='uk_user_public_id_key'",Integer.class);
+    if(pidIdx==null||pidIdx==0)db.execute("CREATE UNIQUE INDEX uk_user_public_id_key ON sys_user(public_id_key)");
     ensureDepartmentColumn("manager_id", "BIGINT NULL");
     ensureOrderItemColumn("shipped_qty", "DECIMAL(18,3) NOT NULL DEFAULT 0");
     seedRolePermissions();
@@ -53,6 +57,7 @@ public class SeedData implements CommandLineRunner {
     seedUser("admin","Admin@123","系统管理员","ADMIN");
     seedUser("manager","Manager@123","运营经理","MANAGER");
     seedUser("operator","Operator@123","业务专员","OPERATOR");
+    publicIds.backfill();
     seedDepartments();
     Integer demoFlag=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='demo-no-force-change-v1'",Integer.class);
     if(demoFlag==null||demoFlag==0){db.update("UPDATE sys_user SET must_change_password=0 WHERE username IN ('admin','manager','operator')");db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('demo-no-force-change-v1')");}
