@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class SeedData implements CommandLineRunner {
-  private final JdbcTemplate db; private final PasswordEncoder encoder; private final com.scm.service.PublicIdService publicIds;
-  public SeedData(JdbcTemplate db, PasswordEncoder encoder, com.scm.service.PublicIdService publicIds){this.db=db;this.encoder=encoder;this.publicIds=publicIds;}
+  private final JdbcTemplate db; private final PasswordEncoder encoder; private final com.scm.service.PublicIdService publicIds; private final com.scm.service.ChatService chat;
+  public SeedData(JdbcTemplate db, PasswordEncoder encoder, com.scm.service.PublicIdService publicIds, com.scm.service.ChatService chat){this.db=db;this.encoder=encoder;this.publicIds=publicIds;this.chat=chat;}
   @Override public void run(String... args) {
     ensureUserColumn("phone", "VARCHAR(30) NULL");
     ensureUserColumn("employee_no", "VARCHAR(40) NULL");
@@ -67,6 +67,14 @@ public class SeedData implements CommandLineRunner {
     seedUser("operator","Operator@123","业务专员","OPERATOR");
     publicIds.backfill();
     seedDepartments();
+    Integer chatMig=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='chat-v1'",Integer.class);
+    if(chatMig==null||chatMig==0){
+      for(String r:new String[]{"MANAGER","OPERATOR"})for(String c:new String[]{"chat:view","chat:send","chat:download","chat:favorite"})db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES(?,?)",r,c);
+      db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('chat-v1')");
+    }
+    ensureIndex("chat_message","idx_chat_msg_sender","conversation_id,sender_id,status");
+    chat.backfill();
+    chat.seedDemo();
     Integer demoFlag=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='demo-no-force-change-v1'",Integer.class);
     if(demoFlag==null||demoFlag==0){db.update("UPDATE sys_user SET must_change_password=0 WHERE username IN ('admin','manager','operator')");db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('demo-no-force-change-v1')");}
     Integer count=db.queryForObject("SELECT COUNT(*) FROM inventory_balance",Integer.class);

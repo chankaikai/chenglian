@@ -161,6 +161,7 @@ public class DepartmentService {
     Long members = db.queryForObject("SELECT COUNT(*) FROM user_department WHERE dept_id IN (" + in + ")", Long.class, tree.toArray());
     if (members != null && members > 0) throw new IllegalArgumentException("该部门及其下级部门仍有 " + members + " 名人员，请先移出或调动后再删除");
     // 本系统的采购、销售单据没有关联部门，因此不存在“未完成单据”的部门归属；若今后单据增加部门字段，需在此补充校验。
+    for (Long t : tree) events.publishEvent(new MembershipEvent("DELETE", 0, t));
     db.update("DELETE FROM department WHERE id IN (" + in + ")", tree.toArray());
     audit.log(actor.id(), "DELETE", "department", id, actorLabel(actor) + "删除了" + levelName(level0(d)) + "「" + d.get("name") + "」（编码 " + d.get("code") + "）及其 " + (tree.size() - 1) + " 个下级部门");
     return Map.of("deleted", true);

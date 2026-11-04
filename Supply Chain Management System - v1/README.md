@@ -111,3 +111,11 @@ README.md
 cd backend
 SCM_IT=1 SPRING_DATASOURCE_URL="jdbc:mysql://127.0.0.1:13306/scm?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true" mvn test
 ```
+
+## 群组空间（harden-v2 第三批）
+
+- 每个部门一个群，人员加入、移出、调动时自动入群、退群，与部门变更在同一事务内完成。
+- 消息类型：文字、图片、文件、位置（位置仅用于演示数据展示）、系统提示。轮询间隔 3 秒，不使用 WebSocket。
+- 聊天文件保存在后端容器的 `/data/chat-files`（命名卷 `scm_data`），下载必须经过后端鉴权。
+- 备份与恢复见 [docs/备份与恢复说明.md](docs/备份与恢复说明.md)。
+- 本批代码在开发环境中未编译、未运行，请使用 `docker compose -p scm up --build` 构建后验证。

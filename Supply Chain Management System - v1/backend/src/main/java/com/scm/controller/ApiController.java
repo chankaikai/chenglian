@@ -6,6 +6,7 @@ import com.scm.service.ScmService;
 import com.scm.service.DepartmentService;
 import com.scm.service.PublicIdService;
 import com.scm.service.BatchApprovalService;
+import com.scm.service.ChatService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
@@ -35,10 +36,11 @@ public class ApiController {
   private final ExportService exports;
   private final PublicIdService publicIds;
   private final BatchApprovalService batch;
+  private final ChatService chat;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
@@ -156,4 +158,31 @@ public class ApiController {
     String name="操作日志_"+java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))+".xlsx";
     return org.springframework.http.ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,org.springframework.http.ContentDisposition.attachment().filename(name,java.nio.charset.StandardCharsets.UTF_8).build().toString()).contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).body(bytes);
   }
+
+  // ===== 群组空间 =====
+  @GetMapping("/chat/conversations") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatConversations(@AuthenticationPrincipal SessionUser u) { return ok(Map.of("items",chat.conversations(u))); }
+  @GetMapping("/chat/unread") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatUnread(@AuthenticationPrincipal SessionUser u) { return ok(Map.of("count",chat.unreadTotal(u))); }
+  @GetMapping("/chat/conversations/{id}/members") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatMembers(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(chat.members(u,id)); }
+  @GetMapping("/chat/conversations/{id}/messages") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatMessages(@AuthenticationPrincipal SessionUser u,@PathVariable long id,@RequestParam(required=false)Long afterId,@RequestParam(required=false)Long beforeId,@RequestParam(required=false)Long from,@RequestParam(defaultValue="30")int limit) { return ok(chat.messages(u,id,afterId,beforeId,from,limit)); }
+  @PostMapping("/chat/conversations/{id}/messages") @PreAuthorize("@permissionService.has(authentication, 'chat:send')") public Map<String,Object> chatSend(@AuthenticationPrincipal SessionUser u,@PathVariable long id,@RequestBody Map<String,Object> b) { return ok(chat.sendText(u,id,b.get("clientMsgId")==null?null:String.valueOf(b.get("clientMsgId")),b.get("content")==null?null:String.valueOf(b.get("content")))); }
+  @PostMapping(value="/chat/conversations/{id}/files",consumes="multipart/form-data") @PreAuthorize("@permissionService.has(authentication, 'chat:send')") public Map<String,Object> chatSendFile(@AuthenticationPrincipal SessionUser u,@PathVariable long id,@RequestParam String clientMsgId,@RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws IOException { return ok(chat.sendFile(u,id,clientMsgId,file)); }
+  @PostMapping("/chat/conversations/{id}/read") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatRead(@AuthenticationPrincipal SessionUser u,@PathVariable long id,@RequestBody Map<String,Object> b) { return ok(chat.markRead(u,id,b.get("lastId")==null?0L:((Number)b.get("lastId")).longValue())); }
+  @GetMapping("/chat/conversations/{id}/draft") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatDraft(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(chat.getDraft(u,id)); }
+  @PutMapping("/chat/conversations/{id}/draft") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatSaveDraft(@AuthenticationPrincipal SessionUser u,@PathVariable long id,@RequestBody Map<String,Object> b) { return ok(chat.saveDraft(u,id,b.get("content")==null?"":String.valueOf(b.get("content")))); }
+  @PostMapping("/chat/messages/{id}/recall") @PreAuthorize("@permissionService.has(authentication, 'chat:send')") public Map<String,Object> chatRecall(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(chat.recall(u,id)); }
+  @GetMapping("/chat/messages/{id}/file") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public org.springframework.http.ResponseEntity<byte[]> chatFile(@AuthenticationPrincipal SessionUser u,@PathVariable long id,@RequestParam(defaultValue="false")boolean thumb,@RequestParam(defaultValue="false")boolean download) throws IOException {
+    // 缩略图/预览只需要 chat:view；点“下载”才要求 chat:download
+    if(download&&!perms.has(u,"chat:download"))throw new AccessDeniedException("当前账号没有下载文件的权限");
+    ChatService.Download d=chat.download(u,id,thumb,perms.has(u,"chat:favorite"));
+    boolean inline=!download&&d.mime().startsWith("image/");
+    org.springframework.http.ContentDisposition cd=(inline?org.springframework.http.ContentDisposition.inline():org.springframework.http.ContentDisposition.attachment()).filename(d.name(),StandardCharsets.UTF_8).build();
+    return org.springframework.http.ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,cd.toString()).header("X-Content-Type-Options","nosniff").contentType(org.springframework.http.MediaType.parseMediaType(inline?d.mime():"application/octet-stream")).body(d.data());
+  }
+  @GetMapping("/chat/contacts") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatContacts(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String keyword,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="50")int size) { return ok(chat.contacts(u,keyword,page,size)); }
+  @GetMapping("/chat/contacts/{id}") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatContact(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(chat.contactProfile(u,id)); }
+  @PostMapping("/chat/contacts/{id}/reveal-phone") @PreAuthorize("@permissionService.has(authentication, 'chat:view')") public Map<String,Object> chatReveal(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(chat.revealPhone(u,id)); }
+  @PostMapping("/chat/direct") @PreAuthorize("@permissionService.has(authentication, 'chat:send')") public Map<String,Object> chatDirect(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(chat.openDirect(u,((Number)b.get("userId")).longValue())); }
+  @GetMapping("/chat/favorites") @PreAuthorize("@permissionService.has(authentication, 'chat:favorite')") public Map<String,Object> chatFavorites(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String type,@RequestParam(required=false)String keyword,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int size) { return ok(chat.favorites(u,type,keyword,page,size)); }
+  @PostMapping("/chat/messages/{id}/favorite") @PreAuthorize("@permissionService.has(authentication, 'chat:favorite')") public Map<String,Object> chatFavorite(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(chat.favorite(u,id)); }
+  @DeleteMapping("/chat/favorites/{id}") @PreAuthorize("@permissionService.has(authentication, 'chat:favorite')") public Map<String,Object> chatUnfavorite(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(chat.unfavorite(u,id)); }
 }
