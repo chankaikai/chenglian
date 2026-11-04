@@ -355,3 +355,12 @@ body:before{
 .sidebar{position:sticky;top:18px;align-self:flex-start;height:calc(100vh - 36px);min-height:0;overflow-y:auto;overflow-x:hidden}
 .sidebar .side-menu{flex:1 1 auto;min-height:0}
 @media(max-width:700px){.sidebar{top:9px;height:calc(100vh - 18px);min-height:0}}
+
+/* 二级菜单 */
+.side-menu .el-sub-menu__title{height:46px;margin:3px 0;border-radius:14px;color:#75809c;font-size:13px;background:transparent!important}
+.side-menu .el-sub-menu__title:hover{background:rgba(99,119,255,.08)!important;color:#536dfe}
+.side-menu .el-sub-menu .el-menu{background:transparent!important}
+.side-menu .el-sub-menu .el-menu-item{height:40px;padding-left:52px!important;font-size:12.5px;margin:2px 0}
+.side-menu .el-sub-menu .el-icon{font-size:17px}
+.side-menu .nav-entry{display:flex;align-items:center;flex:1;min-width:0;gap:6px}
+.side-menu .el-sub-menu__title .nav-count{margin-right:6px}
