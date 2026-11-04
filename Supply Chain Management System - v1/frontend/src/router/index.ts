@@ -17,6 +17,7 @@ import DepartmentsView from '../views/DepartmentsView.vue'
 import ChangeRequestsView from '../views/ChangeRequestsView.vue'
 import ChatView from '../views/ChatView.vue'
 import MailView from '../views/MailView.vue'
+import RolesView from '../views/RolesView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta { title?: string; type?: 'PURCHASE'|'SALE'; resource?: string; permission?: string; permissions?: string[]; adminOnly?: boolean }
@@ -41,6 +42,7 @@ const router=createRouter({history:createWebHistory(),routes:[
     {path:'mail',component:MailView,meta:{title:'站内信',permission:'mail:view'}},
     {path:'chat',component:ChatView,meta:{title:'群组空间',permission:'chat:view'}},
     {path:'change-requests',component:ChangeRequestsView,meta:{title:'资料审批'}},
+    {path:'roles',component:RolesView,meta:{title:'角色管理',adminOnly:true}},
     {path:'audit-logs',component:AuditLogsView,meta:{title:'操作日志',adminOnly:true}},
     {path:'forbidden',component:ForbiddenView,meta:{title:'无权访问'}}
   ]},

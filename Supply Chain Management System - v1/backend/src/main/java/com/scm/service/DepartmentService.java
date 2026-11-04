@@ -2,6 +2,8 @@ package com.scm.service;
 
 import com.scm.security.SessionUser;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -113,6 +115,34 @@ public class DepartmentService {
   }
 
   @Transactional
+  public static final String DEFAULT_CODE = "DEFAULT";
+  public long defaultDeptId() { return db.queryForObject("SELECT id FROM department WHERE code=?", Long.class, DEFAULT_CODE); }
+  private boolean isDefault(Map<String, Object> d) { return DEFAULT_CODE.equals(d.get("code")); }
+
+  /** 新建用户时可以选择的部门：管理员为全部启用中的部门，经理为自己负责的部门。 */
+  public List<Map<String, Object>> assignable(SessionUser actor) {
+    if (isAdmin(actor)) return db.queryForList("SELECT id,name,code,parent_id FROM department WHERE status=1 ORDER BY sort_no,id");
+    return db.queryForList("SELECT id,name,code,parent_id FROM department WHERE status=1 AND manager_id=? ORDER BY sort_no,id", actor.id());
+  }
+
+  /** 新用户入部门：不选时管理员创建的用户进入默认部门，经理必须选自己负责的部门。与创建用户在同一事务内。 */
+  public void assignOnCreate(SessionUser actor, long userId, Object raw) {
+    List<Long> ids = new ArrayList<>();
+    if (raw instanceof Collection<?> c) for (Object o : c) { if (o != null && !String.valueOf(o).isBlank()) ids.add(Long.valueOf(String.valueOf(o))); }
+    if (ids.isEmpty()) {
+      if (!isAdmin(actor)) throw new IllegalArgumentException("请选择新用户所属的部门（只能选择自己负责的部门）");
+      ids.add(defaultDeptId());
+    }
+    for (Long deptId : new LinkedHashSet<>(ids)) {
+      Map<String, Object> d = dept(deptId);
+      if (num(d.get("status")) != 1) throw new IllegalArgumentException("部门「" + d.get("name") + "」已停用，不能加入新用户");
+      if (!isAdmin(actor) && !canManage(actor, deptId)) throw new AccessDeniedException("只能把新用户放进自己负责的部门");
+      db.update("INSERT IGNORE INTO user_department(user_id,dept_id) VALUES(?,?)", userId, deptId);
+      events.publishEvent(new MembershipEvent("JOIN", userId, deptId));
+      audit.log(actor.id(), "MEMBER_ADD", "department", deptId, actorLabel(actor) + "创建用户时将" + personLabel(userId) + "加入「" + path(deptId) + "」");
+    }
+  }
+
   public Map<String, Object> save(SessionUser actor, Long id, Map<String, Object> body) {
     must(actor, id == null ? "department:create" : "department:edit");
     String code = text(body.get("code")), name = text(body.get("name")), remark = text(body.get("remark"));
@@ -141,6 +171,7 @@ public class DepartmentService {
       }
       Map<String, Object> old = dept(id);
       mustManage(actor, id);
+      if (isDefault(old) && (status != 1 || !DEFAULT_CODE.equals(code))) throw new IllegalArgumentException("默认部门不能停用，编码也不能修改");
       if (!sameId(old.get("manager_id"), leader) && old.get("manager_id") != null) {
         // 负责人变更：必须是已选好的接任人（assertLeader 已校验），旧负责人不会留下空缺
         audit.log(actor.id(), "LEADER_CHANGE", "department", id, actorLabel(actor) + "将部门「" + old.get("name") + "」的负责人由 " + userName(num(old.get("manager_id"))) + " 更换为 " + userName(leader));
@@ -156,6 +187,7 @@ public class DepartmentService {
     must(actor, "department:delete");
     Map<String, Object> d = dept(id);
     mustManage(actor, id);
+    if (subtree(id).contains(defaultDeptId())) throw new IllegalArgumentException("默认部门不能删除");
     List<Long> tree = subtree(id);
     String in = String.join(",", java.util.Collections.nCopies(tree.size(), "?"));
     Long members = db.queryForObject("SELECT COUNT(*) FROM user_department WHERE dept_id IN (" + in + ")", Long.class, tree.toArray());
@@ -235,6 +267,13 @@ public class DepartmentService {
     assertNotLeader(d, userId, "移出");
     if (db.update("DELETE FROM user_department WHERE user_id=? AND dept_id=?", userId, deptId) == 0) throw new IllegalArgumentException("该人员不在此部门");
     events.publishEvent(new MembershipEvent("LEAVE", userId, deptId));
+    Integer left = db.queryForObject("SELECT COUNT(*) FROM user_department WHERE user_id=?", Integer.class, userId);
+    if (left != null && left == 0) {
+      // 不让任何人处于“没有部门”的状态：移出最后一个部门后自动归入默认部门
+      long def = defaultDeptId();
+      db.update("INSERT IGNORE INTO user_department(user_id,dept_id) VALUES(?,?)", userId, def);
+      events.publishEvent(new MembershipEvent("JOIN", userId, def));
+    }
     audit.log(actor.id(), "MEMBER_REMOVE", "department", deptId, actorLabel(actor) + "将" + personLabel(userId) + "从「" + path(deptId) + "」移出，并退出该部门群");
     return Map.of("ok", true);
   }

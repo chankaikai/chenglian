@@ -19,7 +19,7 @@ public class AuditLogger {
   private static final Map<String, String> MODULES = Map.ofEntries(
       Map.entry("ORDER", "订单管理"), Map.entry("USER", "用户管理"), Map.entry("product", "商品资料"), Map.entry("partner", "合作伙伴"),
       Map.entry("warehouse", "仓库管理"), Map.entry("department", "部门管理"), Map.entry("AUTH", "登录认证"), Map.entry("MASTER_CHANGE", "资料审批"),
-      Map.entry("INVENTORY", "库存管理"), Map.entry("EXPORT", "数据导出"), Map.entry("CHAT", "群组空间"), Map.entry("MAIL", "站内信"), Map.entry("REPORT", "报表中心"),
+      Map.entry("INVENTORY", "库存管理"), Map.entry("EXPORT", "数据导出"), Map.entry("CHAT", "群组空间"), Map.entry("MAIL", "站内信"), Map.entry("ROLE", "角色管理"), Map.entry("REPORT", "报表中心"),
       Map.entry("user", "用户管理"), Map.entry("PERMISSION", "权限管理"), Map.entry("NOTIFICATION", "通知中心"));
   private static final Map<String, String> ACTIONS = Map.ofEntries(
       Map.entry("CREATE", "新增"), Map.entry("UPDATE", "修改"), Map.entry("DELETE", "删除"), Map.entry("APPROVE", "批准"), Map.entry("REJECT", "驳回"),
@@ -29,7 +29,7 @@ public class AuditLogger {
       Map.entry("LOGIN_SUCCESS", "登录成功"), Map.entry("LOGIN_LOCKED", "登录锁定"), Map.entry("LOGIN_UNLOCKED", "登录解锁"), Map.entry("EXPORT", "导出"),
       Map.entry("MEMBER_ADD", "增加人员"), Map.entry("MEMBER_EDIT", "编辑人员"), Map.entry("MEMBER_MOVE", "调动人员"), Map.entry("MEMBER_REMOVE", "移出人员"),
       Map.entry("LEADER_CHANGE", "更换负责人"), Map.entry("PUBLIC_ID_CHANGE", "修改个人ID"), Map.entry("VIEW_PHONE", "查看完整手机号"),
-      Map.entry("DOWNLOAD", "下载文件"), Map.entry("MAIL_SEND", "发送站内信"), Map.entry("MAIL_REPLY", "回复站内信"), Map.entry("BATCH_APPROVE", "批量批准"), Map.entry("MASTER_DATA_CREATE", "新增资料"),
+      Map.entry("DOWNLOAD", "下载文件"), Map.entry("MAIL_SEND", "发送站内信"), Map.entry("ASSIGN_ROLE_PERMISSION", "配置角色权限"), Map.entry("MAIL_REPLY", "回复站内信"), Map.entry("BATCH_APPROVE", "批量批准"), Map.entry("MASTER_DATA_CREATE", "新增资料"),
       Map.entry("MASTER_DATA_UPDATE", "修改资料"), Map.entry("MASTER_DATA_DELETE", "删除资料"), Map.entry("SUBMIT_CHANGE", "提交资料变更"));
   private static final Map<String, String> ROLES = Map.of("ADMIN", "管理员", "MANAGER", "经理", "OPERATOR", "业务员");
 

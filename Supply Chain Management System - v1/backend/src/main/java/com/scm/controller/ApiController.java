@@ -8,6 +8,7 @@ import com.scm.service.PublicIdService;
 import com.scm.service.BatchApprovalService;
 import com.scm.service.ChatService;
 import com.scm.service.MailService;
+import com.scm.service.RoleService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
@@ -39,10 +40,11 @@ public class ApiController {
   private final BatchApprovalService batch;
   private final ChatService chat;
   private final MailService mail;
+  private final RoleService roles;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, RoleService roles, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.roles=roles; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
@@ -135,6 +137,7 @@ public class ApiController {
   }
   @GetMapping("/users") @PreAuthorize("@permissionService.has(authentication, 'user:view')") public Map<String,Object> users(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String keyword,@RequestParam(required=false)String role,@RequestParam(required=false)String status,@RequestParam(required=false)String deptId) { return ok(svc.users(u,keyword,role,status,deptId)); }
   @GetMapping("/departments") @PreAuthorize("@permissionService.has(authentication, 'department:view')") public Map<String,Object> departments(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String keyword,@RequestParam(required=false)String status) { return ok(departments.list(u,keyword,status)); }
+  @GetMapping("/departments/assignable") @PreAuthorize("@permissionService.has(authentication, 'user:create')") public Map<String,Object> departmentAssignable(@AuthenticationPrincipal SessionUser u) { return ok(departments.assignable(u)); }
   @GetMapping("/departments/options") public Map<String,Object> departmentOptions() { return ok(departments.options()); }
   @GetMapping("/departments/leader-candidates") @PreAuthorize("@permissionService.has(authentication, 'department:view')") public Map<String,Object> leaderCandidates(@AuthenticationPrincipal SessionUser u) { return ok(departments.leaderCandidates(u)); }
   @PostMapping("/departments") public Map<String,Object> addDepartment(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object>b) { return ok(departments.save(u,null,b)); }
@@ -204,4 +207,11 @@ public class ApiController {
     ChatService.Download d=mail.attachment(u,id);
     return org.springframework.http.ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,org.springframework.http.ContentDisposition.attachment().filename(d.name(),StandardCharsets.UTF_8).build().toString()).header("X-Content-Type-Options","nosniff").contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM).body(d.data());
   }
+
+  // ===== 角色管理 =====
+  @GetMapping("/roles") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> roleList() { return ok(Map.of("items",roles.list())); }
+  @GetMapping("/roles/options") public Map<String,Object> roleOptions(@AuthenticationPrincipal SessionUser u) { return ok(Map.of("items",roles.options(u))); }
+  @PostMapping("/roles") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> roleCreate(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(roles.create(u,b)); }
+  @PutMapping("/roles/{id}") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> roleUpdate(@AuthenticationPrincipal SessionUser u,@PathVariable long id,@RequestBody Map<String,Object> b) { return ok(roles.update(u,id,b)); }
+  @DeleteMapping("/roles/{id}") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> roleDelete(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(roles.delete(u,id)); }
 }

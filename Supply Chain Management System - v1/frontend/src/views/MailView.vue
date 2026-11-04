@@ -89,8 +89,8 @@ onMounted(load)
     <el-dialog v-model="composeOpen" title="写信" width="640px" :close-on-click-modal="false">
       <el-form label-position="top">
         <el-form-item label="发送范围">
-          <el-radio-group v-model="form.scopeType"><el-radio-button value="USERS">指定人员</el-radio-button><el-radio-button value="DEPT">指定部门（含下级部门）</el-radio-button><el-radio-button value="ALL">{{opts.isAdmin?'全系统':'我的全部下级'}}</el-radio-button></el-radio-group>
-          <div class="form-tip" style="width:100%">{{opts.isAdmin?'管理员可发给全系统、任意部门或指定人员。':'经理只能发给自己负责部门里的下级（业务员和下一级部门的负责人），不能发给管理员或同级。'}}可选范围共 {{opts.poolSize}} 人。</div>
+          <el-radio-group v-model="form.scopeType"><el-radio-button value="USERS">指定人员</el-radio-button><el-radio-button value="DEPT">指定部门（含下级部门）</el-radio-button><el-radio-button value="ALL">{{opts.isAdmin?'全系统':'全部可发送对象'}}</el-radio-button></el-radio-group>
+          <div class="form-tip" style="width:100%">{{opts.isAdmin?'管理员可发给全系统（含其他管理员）、任意部门或指定人员。':'经理可以发给同级（其他经理）和自己负责部门里的业务员，不能发给管理员。'}}可选范围共 {{opts.poolSize}} 人。</div>
         </el-form-item>
         <el-form-item v-if="form.scopeType==='DEPT'" label="选择部门"><el-select v-model="form.deptIds" multiple filterable collapse-tags collapse-tags-tooltip placeholder="选择一个或多个部门" style="width:100%"><el-option v-for="d in opts.departments" :key="d.id" :label="d.name" :value="d.id"/></el-select></el-form-item>
         <el-form-item v-if="form.scopeType==='USERS'" label="收件人"><el-select v-model="form.userIds" multiple filterable collapse-tags collapse-tags-tooltip :max-collapse-tags="4" placeholder="按姓名搜索并选择" style="width:100%"><el-option v-for="u in opts.users" :key="u.id" :label="u.name+(u.dept_name?'（'+u.dept_name+'）':'')" :value="u.id"/></el-select></el-form-item>

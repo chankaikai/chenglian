@@ -63,7 +63,7 @@ onMounted(load)
           <el-button text type="primary" @click="showMembers(s.row)"><el-icon><User/></el-icon>查看人员</el-button>
           <el-button v-if="canCreate&&s.row.can_create_child" text type="primary" @click="open(undefined,s.row)"><el-icon><Plus/></el-icon>下级</el-button>
           <el-button v-if="canEdit&&s.row.can_manage" text type="primary" @click="open(s.row)"><el-icon><Edit/></el-icon>编辑</el-button>
-          <el-button v-if="canDelete&&s.row.can_manage" text type="danger" @click="remove(s.row)"><el-icon><Delete/></el-icon>删除</el-button>
+          <el-button v-if="canDelete&&s.row.can_manage&&s.row.code!=='DEFAULT'" text type="danger" @click="remove(s.row)"><el-icon><Delete/></el-icon>删除</el-button>
         </div></template></el-table-column>
       </el-table>
     </section>
@@ -75,7 +75,7 @@ onMounted(load)
       <p v-if="editing" class="form-tip">更换负责人时，请先选好接任的经理再保存；负责人本人调走或停用前必须先完成交接。</p>
       <el-form-item label="排序"><el-input-number v-model="form.sortNo" :min="0" :max="9999"/></el-form-item>
       <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" maxlength="200" show-word-limit/></el-form-item>
-      <el-form-item label="状态"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="停用"/></el-form-item>
+      <el-form-item label="状态"><el-switch v-model="form.status" :disabled="form.code==='DEFAULT'" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="停用"/></el-form-item>
     </el-form><template #footer><el-button @click="dialog=false">取消</el-button><el-button type="primary" @click="save">保存部门</el-button></template></el-dialog>
 
     <el-drawer v-model="memberOpen" :title="`人员 · ${memberDept?.name||''}`" size="760px">

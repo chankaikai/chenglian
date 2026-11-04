@@ -54,3 +54,7 @@ CREATE TABLE IF NOT EXISTS mail_message (id BIGINT PRIMARY KEY AUTO_INCREMENT, t
 CREATE TABLE IF NOT EXISTS mail_recipient (message_id BIGINT NOT NULL, user_id BIGINT NOT NULL, read_at DATETIME NULL, PRIMARY KEY(message_id,user_id), INDEX idx_mail_rcpt_user(user_id,message_id));
 CREATE TABLE IF NOT EXISTS mail_attachment (id BIGINT PRIMARY KEY AUTO_INCREMENT, message_id BIGINT NOT NULL, file_id BIGINT NOT NULL, file_name VARCHAR(150) NOT NULL, size_bytes BIGINT NOT NULL, INDEX idx_mail_att_msg(message_id));
 INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('mail:view','站内信','查看站内信'),('mail:send','站内信','发送站内信'),('mail:reply','站内信','回复站内信');
+
+-- ===== 角色管理 =====
+CREATE TABLE IF NOT EXISTS sys_role (id BIGINT PRIMARY KEY AUTO_INCREMENT, code VARCHAR(30) NOT NULL UNIQUE, name VARCHAR(50) NOT NULL, base_role VARCHAR(10) NOT NULL, builtin TINYINT NOT NULL DEFAULT 0, status TINYINT NOT NULL DEFAULT 1, remark VARCHAR(200) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
+INSERT IGNORE INTO sys_role(code,name,base_role,builtin,remark) VALUES ('ADMIN','系统管理员','ADMIN',1,'拥有全部权限'),('MANAGER','运营经理','MANAGER',1,'负责部门管理与审批复核'),('OPERATOR','业务专员','OPERATOR',1,'处理日常业务');

@@ -111,7 +111,7 @@ public class PublicIdService {
 
   /** 个人信息页（只读）：不含身份证号，手机号打码，多个部门全部列出。 */
   public Map<String, Object> overview(long userId) {
-    Map<String, Object> u = db.queryForMap("SELECT id,username,real_name,employee_no,job_title,phone,avatar_url,role,status FROM sys_user WHERE id=?", userId);
+    Map<String, Object> u = db.queryForMap("SELECT id,username,real_name,employee_no,job_title,phone,avatar_url,role,(SELECT r.name FROM sys_role r WHERE r.code=COALESCE(NULLIF(sys_user.role_code,''),sys_user.role)) role_name,status FROM sys_user WHERE id=?", userId);
     Map<String, Object> out = new LinkedHashMap<>(u);
     out.put("phone", AuditLogger.maskPhone((String) u.get("phone")));
     out.put("departments", db.queryForList("SELECT d.id,d.name FROM user_department ud JOIN department d ON d.id=ud.dept_id WHERE ud.user_id=? ORDER BY d.id", userId));

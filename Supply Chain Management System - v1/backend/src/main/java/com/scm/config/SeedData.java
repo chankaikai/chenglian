@@ -21,6 +21,7 @@ public class SeedData implements CommandLineRunner {
     ensureUserColumn("public_id", "VARCHAR(20) NULL");
     ensureUserColumn("job_title", "VARCHAR(50) NULL");
     ensureUserColumn("session_id", "VARCHAR(40) NULL");
+    ensureUserColumn("role_code", "VARCHAR(30) NULL");
     ensureUserColumn("public_id_key", "VARCHAR(20) NULL");
     ensureUserColumn("public_id_changed_at", "DATETIME NULL");
     Integer pidIdx=db.queryForObject("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND INDEX_NAME='uk_user_public_id_key'",Integer.class);
@@ -116,6 +117,12 @@ public class SeedData implements CommandLineRunner {
     if(manager!=null)db.update("UPDATE department SET manager_id=? WHERE manager_id IS NULL",manager);
     // 旧版本每个用户只有一个 dept_id，迁移成多对多关系
     db.update("INSERT IGNORE INTO user_department(user_id,dept_id) SELECT id,dept_id FROM sys_user WHERE dept_id IS NOT NULL AND EXISTS (SELECT 1 FROM department d WHERE d.id=sys_user.dept_id)");
+    // 默认部门：存放没有部门的人，不可删除、不可停用
+    Integer hasDef=db.queryForObject("SELECT COUNT(*) FROM department WHERE code='DEFAULT'",Integer.class);
+    if(hasDef==null||hasDef==0){
+      Long lead=manager!=null?manager:db.query("SELECT id FROM sys_user WHERE role='ADMIN' ORDER BY id LIMIT 1",rs->rs.next()?rs.getLong(1):null);
+      db.update("INSERT INTO department(code,name,parent_id,manager_id,sort_no,remark,status) VALUES('DEFAULT','默认部门',NULL,?,0,'未分配部门的人员会自动放在这里，便于后续调动',1)",lead);
+    }
     Long ck=db.query("SELECT id FROM department WHERE code='CK'",rs->rs.next()?rs.getLong(1):null);
     if(ck!=null){
       Integer seeded=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='demo-ck-members-v1'",Integer.class);
@@ -124,6 +131,7 @@ public class SeedData implements CommandLineRunner {
         db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('demo-ck-members-v1')");
       }
     }
+    db.update("INSERT IGNORE INTO user_department(user_id,dept_id) SELECT u.id,(SELECT id FROM department WHERE code='DEFAULT') FROM sys_user u WHERE NOT EXISTS (SELECT 1 FROM user_department x WHERE x.user_id=u.id)");
   }
   private void ensureIndex(String table,String name,String columns){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME=?",Integer.class,table,name);if(n==null||n==0)db.execute("CREATE INDEX "+name+" ON "+table+"("+columns+")");}
   private void ensureDepartmentColumn(String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='department' AND COLUMN_NAME=?",Integer.class,name);if(n==null||n==0)db.execute("ALTER TABLE department ADD COLUMN "+name+" "+definition);}

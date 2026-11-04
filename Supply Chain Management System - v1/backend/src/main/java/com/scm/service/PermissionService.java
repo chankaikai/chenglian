@@ -28,8 +28,13 @@ public class PermissionService {
         : "SELECT permission_code FROM role_permission WHERE role=? ORDER BY permission_code";
     List<String> values = override != null && override == 1
         ? db.queryForList(sql, String.class, userId)
-        : db.queryForList(sql, String.class, role);
+        : db.queryForList(sql, String.class, effectiveRoleCode(userId, role));
     return new LinkedHashSet<>(values);
+  }
+  /** 具体角色编码：用户表 role_code 有值时用它，没有则用层级角色。 */
+  private String effectiveRoleCode(long userId, String role) {
+    List<String> r = db.queryForList("SELECT NULLIF(role_code,'') FROM sys_user WHERE id=?", String.class, userId);
+    return r.isEmpty() || r.get(0) == null ? role : r.get(0);
   }
   public List<Map<String,Object>> catalog() {
     return db.queryForList("SELECT permission_code code,module_name module,permission_name name FROM permission ORDER BY FIELD(module_name,'系统与用户','基础资料','采购','销售','审批','库存','通知与报表','工作台'),permission_code");
@@ -54,7 +59,8 @@ public class PermissionService {
     db.update("INSERT INTO user_permission_config(user_id,override_enabled) VALUES(?,0) ON DUPLICATE KEY UPDATE override_enabled=0",userId);
   }
   public void replaceRolePermissions(String role, Collection<String> permissions) {
-    if (!List.of("ADMIN","MANAGER","OPERATOR").contains(role)) throw new IllegalArgumentException("用户角色无效");
+    Integer known = db.queryForObject("SELECT COUNT(*) FROM sys_role WHERE code=?", Integer.class, role);
+    if (known == null || known == 0) throw new IllegalArgumentException("用户角色无效");
     validate(permissions);
     db.update("DELETE FROM role_permission WHERE role=?",role);
     for (String permission : permissions) db.update("INSERT INTO role_permission(role,permission_code) VALUES(?,?)",role,permission);

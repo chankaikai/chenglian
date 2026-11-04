@@ -12,7 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * 站内信：管理员、经理向下级发信，收件人可以回复发件人。
  * 发送范围：管理员可以发给全系统、指定部门（含下级部门）或指定人员；
- * 经理只能发给自己负责的部门（含下级部门）里的下级，即业务员和下一级部门的负责人，不能发给管理员或同级。
+ * 经理可以发给同级（其他经理）和自己负责的部门（含下级部门）里的业务员，不能发给管理员。管理员可以发给同级管理员和所有下级。
  * 附件复用群组空间的文件存储（按内容去重，保存在 chat-files 目录）。
  */
 @Service
@@ -60,8 +60,9 @@ public class MailService {
       if (!depts.isEmpty()) {
         String in = String.join(",", Collections.nCopies(depts.size(), "?"));
         ids.addAll(db.queryForList("SELECT DISTINCT ud.user_id FROM user_department ud JOIN sys_user x ON x.id=ud.user_id AND x.status=1 AND x.role='OPERATOR' WHERE ud.dept_id IN (" + in + ")", Long.class, depts.toArray()));
-        ids.addAll(db.queryForList("SELECT DISTINCT d.manager_id FROM department d JOIN sys_user x ON x.id=d.manager_id AND x.status=1 AND x.role='MANAGER' WHERE d.id IN (" + in + ")", Long.class, depts.toArray()));
       }
+      // 同级：所有在用的经理
+      ids.addAll(db.queryForList("SELECT id FROM sys_user WHERE status=1 AND role='MANAGER'", Long.class));
     }
     ids.remove(u.id());
     return ids;
