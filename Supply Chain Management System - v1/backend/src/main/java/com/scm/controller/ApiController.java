@@ -5,6 +5,7 @@ import com.scm.service.PermissionService;
 import com.scm.service.ScmService;
 import com.scm.service.DepartmentService;
 import com.scm.service.PublicIdService;
+import com.scm.service.BatchApprovalService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
@@ -33,10 +34,11 @@ public class ApiController {
   private final DepartmentService departments;
   private final ExportService exports;
   private final PublicIdService publicIds;
+  private final BatchApprovalService batch;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
@@ -94,6 +96,8 @@ public class ApiController {
   @GetMapping("/approvals/{id}") @PreAuthorize("@permissionService.has(authentication, 'approval:view')") public Map<String,Object> approvalDetail(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.approvalDetail(u,id)); }
   @PostMapping("/approvals/{id}/approve") public Map<String,Object> approve(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody(required=false)Map<String,Object>b) { return ok(svc.approve(u,id,true,b==null?"":String.valueOf(b.getOrDefault("comment","")))); }
   @PostMapping("/approvals/{id}/reject") public Map<String,Object> reject(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody(required=false)Map<String,Object>b) { return ok(svc.approve(u,id,false,b==null?"":String.valueOf(b.getOrDefault("comment","")))); }
+  @PostMapping("/approvals/batch-approve") public Map<String,Object> batchApproveOrders(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(batch.approveOrders(u,(List<?>)b.get("ids"))); }
+  @PostMapping("/master-data/changes/batch-approve") public Map<String,Object> batchApproveChanges(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(batch.approveChanges(u,(List<?>)b.get("ids"))); }
   @GetMapping("/master-data/changes") public Map<String,Object> masterDataChanges(@AuthenticationPrincipal SessionUser u,@RequestParam(defaultValue="mine")String scope,@RequestParam(required=false)String resource,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int size) { return ok(masterDataChanges.changes(u,scope,resource,page,size)); }
   @PostMapping("/master-data/changes/{id}/approve") public Map<String,Object> approveMasterDataChange(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody(required=false)Map<String,Object>b) { return ok(masterDataChanges.review(u,id,true,b==null?"":String.valueOf(b.getOrDefault("comment","")))); }
   @PostMapping("/master-data/changes/{id}/reject") public Map<String,Object> rejectMasterDataChange(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody(required=false)Map<String,Object>b) { return ok(masterDataChanges.review(u,id,false,b==null?"":String.valueOf(b.getOrDefault("comment","")))); }

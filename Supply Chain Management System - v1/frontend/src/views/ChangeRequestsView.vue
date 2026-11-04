@@ -4,6 +4,8 @@ import { api } from '../api/client'
 import { useAuth } from '../stores/auth'
 import { ElMessage,ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
+import { useSelection } from '../composables/useSelection'
+import BatchResultDialog from '../components/BatchResultDialog.vue'
 
 const auth=useAuth(),tab=ref<'review'|'mine'>('review'),rows=ref<any[]>([]),loading=ref(false),resource=ref(''),page=ref(1),size=ref(20),total=ref(0)
 const canReviewTab=computed(()=>auth.user?.role==='ADMIN'||auth.user?.role==='MANAGER')
@@ -22,6 +24,9 @@ function diffs(row:any){
 function title(row:any){const a=row.after_data||{},b=row.before_data||{};return String(a.name||b.name||a.real_name||b.real_name||a.code||b.code||'')}
 async function load(){loading.value=true;try{const d:any=await api('get','/master-data/changes',undefined,{scope:tab.value,resource:resource.value||undefined,page:page.value,size:size.value});rows.value=d.items;total.value=d.total}finally{loading.value=false}}
 function reload(){page.value=1;load()}
+const eligible=computed(()=>tab.value==='review'&&auth.hasPermission('master_data:approve')?rows.value.filter(x=>x.can_review&&x.status==='PENDING'):[])
+const sel=useSelection(eligible),batchResult=ref<any>(null),batchOpen=ref(false),batching=ref(false)
+async function batchApprove(){const ids=sel.ids;if(!ids.length){ElMessage.warning('请先勾选要批准的申请');return}if(ids.length>20){ElMessage.warning('一次最多批量批准 20 条，请减少勾选');return}try{await ElMessageBox.confirm(`本次选中 ${ids.length} 条资料申请，确认批量批准？每条单独执行，失败的不影响其他条。`,'批量批准',{type:'warning',confirmButtonText:'确认批准',cancelButtonText:'取消'})}catch{return}batching.value=true;try{batchResult.value=await api('post','/master-data/changes/batch-approve',{ids});batchOpen.value=true;sel.clear();await load()}catch{}finally{batching.value=false}}
 async function approve(row:any){
   try{await ElMessageBox.confirm(`确认批准 ${row.request_no}？批准后变更立即生效。`,'批准变更',{type:'warning'})}catch{return}
   try{await api('post',`/master-data/changes/${row.id}/approve`,{comment:''});ElMessage.success('已批准，资料已更新');await load()}catch{await load()}
@@ -42,7 +47,9 @@ onMounted(()=>{if(!canReviewTab.value)tab.value='mine';load()})
         <el-radio-group v-model="tab" @change="switchTab"><el-radio-button v-if="canReviewTab" value="review">待我审批</el-radio-button><el-radio-button value="mine">我的申请</el-radio-button></el-radio-group>
         <el-select v-model="resource" clearable placeholder="全部类型" style="width:150px" @change="reload"><el-option v-for="(n,k) in resourceNames" :key="k" :label="n" :value="k"/></el-select>
       </div>
+      <div v-if="eligible.length" style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><el-button @click="sel.toggleAll()">{{sel.allSelected?'取消全选':'全选'}}</el-button><span class="form-tip">已选 {{sel.count}} 项（一次最多 20 条）</span><el-button type="success" :disabled="!sel.count" :loading="batching" @click="batchApprove">批量批准（{{sel.count}}）</el-button></div>
       <el-table v-loading="loading" :data="rows" class="glass-table" row-key="id" empty-text="暂无记录">
+        <el-table-column v-if="eligible.length" width="48"><template #header><el-checkbox :model-value="sel.allSelected" :indeterminate="sel.some" @change="sel.toggleAll()"/></template><template #default="{row}"><el-checkbox v-if="row.can_review&&row.status==='PENDING'" :model-value="sel.isSelected(row)" @change="(v:any)=>sel.toggle(row,!!v)"/></template></el-table-column>
         <el-table-column type="expand"><template #default="{row}"><div style="padding:6px 24px 14px"><el-table :data="diffs(row)" size="small" border><el-table-column label="字段" width="140"><template #default="{row:d}">{{fieldName(d.k)}}</template></el-table-column><el-table-column label="变更前"><template #default="{row:d}">{{row.operation==='CREATE'?'—':show(d.from)}}</template></el-table-column><el-table-column label="变更后"><template #default="{row:d}">{{row.operation==='DELETE'?'—':show(d.to)}}</template></el-table-column></el-table><p v-if="row.review_comment" class="form-tip">审批意见：{{row.review_comment}}</p></div></template></el-table-column>
         <el-table-column prop="request_no" label="申请号" min-width="200"/>
         <el-table-column label="对象" min-width="150"><template #default="{row}">{{resourceNames[row.resource_type]||row.resource_type}} · {{title(row)}}</template></el-table-column>
@@ -54,5 +61,6 @@ onMounted(()=>{if(!canReviewTab.value)tab.value='mine';load()})
       </el-table>
       <el-pagination v-model:current-page="page" v-model:page-size="size" :total="total" :page-sizes="[20,50,100]" layout="total, sizes, prev, pager, next" background style="margin-top:14px;justify-content:flex-end" @current-change="load" @size-change="reload"/>
     </div>
+  <BatchResultDialog v-model="batchOpen" :result="batchResult"/>
   </div>
 </template>
