@@ -9,6 +9,7 @@ import com.scm.service.BatchApprovalService;
 import com.scm.service.ChatService;
 import com.scm.service.MailService;
 import com.scm.service.RoleService;
+import com.scm.service.UserImportService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
@@ -41,10 +42,11 @@ public class ApiController {
   private final ChatService chat;
   private final MailService mail;
   private final RoleService roles;
+  private final UserImportService userImport;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, RoleService roles, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.roles=roles; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, RoleService roles, UserImportService userImport, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.roles=roles; this.userImport=userImport; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
@@ -214,4 +216,11 @@ public class ApiController {
   @PostMapping("/roles") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> roleCreate(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(roles.create(u,b)); }
   @PutMapping("/roles/{id}") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> roleUpdate(@AuthenticationPrincipal SessionUser u,@PathVariable long id,@RequestBody Map<String,Object> b) { return ok(roles.update(u,id,b)); }
   @DeleteMapping("/roles/{id}") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> roleDelete(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(roles.delete(u,id)); }
+
+  // ===== 用户批量导入 =====
+  @GetMapping("/users/import/template") @PreAuthorize("@permissionService.has(authentication, 'user:import')") public org.springframework.http.ResponseEntity<byte[]> importTemplate(@AuthenticationPrincipal SessionUser u) throws IOException {
+    String name="用户批量导入模板_"+java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))+".xlsx";
+    return org.springframework.http.ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,org.springframework.http.ContentDisposition.attachment().filename(name,java.nio.charset.StandardCharsets.UTF_8).build().toString()).contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).body(userImport.template(u));
+  }
+  @PostMapping(value="/users/import",consumes="multipart/form-data") @PreAuthorize("@permissionService.has(authentication, 'user:import')") public Map<String,Object> importUsers(@AuthenticationPrincipal SessionUser u,@RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws IOException { return ok(userImport.importUsers(u,file)); }
 }
