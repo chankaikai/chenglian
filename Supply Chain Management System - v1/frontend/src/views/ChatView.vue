@@ -9,6 +9,17 @@ import ChatImage from '../components/ChatImage.vue'
 const auth=useAuth()
 const canSend=computed(()=>auth.hasPermission('chat:send')),canDownload=computed(()=>auth.hasPermission('chat:download')),canFav=computed(()=>auth.hasPermission('chat:favorite'))
 const tab=ref<'msg'|'contacts'|'fav'>('msg')
+const SIDE_MIN=150,SIDE_MAX=420
+function savedWidth(){try{const v=Number(localStorage.getItem('scm_chat_side'));return v>=SIDE_MIN&&v<=SIDE_MAX?v:290}catch{return 290}}
+const sideW=ref(savedWidth())
+/** 拖动分隔条调整会话列表宽度；最窄只显示头像和部门名称，最宽 420。 */
+function startResize(e:PointerEvent){
+  const startX=e.clientX,startW=sideW.value,el=e.currentTarget as HTMLElement
+  el.setPointerCapture(e.pointerId)
+  const move=(ev:PointerEvent)=>{sideW.value=Math.max(SIDE_MIN,Math.min(SIDE_MAX,startW+ev.clientX-startX))}
+  const up=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',up);try{localStorage.setItem('scm_chat_side',String(sideW.value))}catch{}}
+  el.addEventListener('pointermove',move);el.addEventListener('pointerup',up)
+}
 const convs=ref<any[]>([]),activeId=ref<number|null>(null),messages=ref<any[]>([]),hasMore=ref(false),readOnly=ref(false),members=ref<any[]>([])
 const text=ref(''),listEl=ref<HTMLElement>(),newCount=ref(0),dragging=ref(false),fileInput=ref<HTMLInputElement>()
 const IMG_EXT=['jpg','jpeg','png','webp','gif'],FILE_EXT=['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','zip']
@@ -140,7 +151,7 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
     <div class="page-head"><div><h2>群组空间</h2><p>部门群随人员调动自动入群、退群；退出部门后看不到该群的消息和文件</p></div>
       <el-radio-group v-model="tab"><el-radio-button value="msg">消息</el-radio-button><el-radio-button value="contacts">联系人</el-radio-button><el-radio-button v-if="canFav" value="fav">收藏</el-radio-button></el-radio-group></div>
 
-    <div v-show="tab==='msg'" class="section-card chat-shell" @dragover.prevent="dragging=true" @dragleave.prevent="dragging=false" @drop.prevent="onDrop">
+    <div v-show="tab==='msg'" class="section-card chat-shell" :class="{compact:sideW<235}" :style="{'--side-w':sideW+'px'}" @dragover.prevent="dragging=true" @dragleave.prevent="dragging=false" @drop.prevent="onDrop">
       <aside class="chat-side">
         <div v-if="!convs.length" class="empty-state"><b>还没有会话</b><span>加入部门后会自动进入部门群，也可以去联系人里发起私聊</span></div>
         <div v-for="c in convs" :key="c.id" class="chat-conv" :class="{on:c.id===activeId}" @click="selectConv(c.id)">
@@ -149,6 +160,7 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
           <span v-if="c.unread&&c.id!==activeId" class="nav-count">{{c.unread>99?'99+':c.unread}}</span>
         </div>
       </aside>
+      <div class="chat-resizer" title="拖动调整宽度" @pointerdown.prevent="startResize"></div>
       <section class="chat-main">
         <template v-if="active">
           <header class="chat-head"><b>{{active.name}}</b><span v-if="active.type==='GROUP'" class="form-tip">（{{active.memberCount}} 人）</span>
@@ -229,7 +241,9 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
   </div>
 </template>
 <style>
-.chat-shell{display:grid;grid-template-columns:290px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;padding:0!important;height:calc(100dvh - 230px);min-height:480px;overflow:hidden;position:relative}
+.chat-shell{display:grid;grid-template-columns:var(--side-w,290px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;padding:0!important;height:calc(100dvh - 230px);min-height:480px;overflow:hidden;position:relative}
+.chat-resizer{position:absolute;top:0;bottom:0;left:calc(var(--side-w,290px) - 3px);width:6px;cursor:col-resize;z-index:5;touch-action:none}.chat-resizer:hover,.chat-resizer:active{background:rgba(83,109,254,.28)}
+.chat-shell.compact .chat-conv{padding:12px 10px;gap:8px}.chat-shell.compact .chat-conv-last,.chat-shell.compact .chat-conv-top span{display:none}
 .chat-side{border-right:1px solid rgba(124,145,194,.16);overflow:auto;min-height:0}
 .chat-conv{display:flex;gap:10px;align-items:center;padding:12px 14px;cursor:pointer;position:relative}
 .chat-conv:hover,.chat-conv.on{background:rgba(99,119,255,.08)}
@@ -253,5 +267,5 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
 .chat-input{flex:none;background:rgba(255,255,255,.92);border-top:1px solid rgba(124,145,194,.16);padding:8px 14px 12px}.chat-tools{display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap}
 .chat-box{display:flex;gap:10px;align-items:flex-end}.chat-box .el-textarea{flex:1}
 .chat-drop{position:absolute;inset:0;background:rgba(83,109,254,.12);border:2px dashed #536dfe;display:grid;place-items:center;font-size:16px;color:#536dfe;pointer-events:none}
-@media(max-width:800px){.chat-shell{grid-template-columns:110px minmax(0,1fr)}.chat-conv-last,.chat-conv-top span{display:none}}
+@media(max-width:800px){.chat-resizer{display:none}.chat-shell{grid-template-columns:110px minmax(0,1fr)!important}.chat-conv-last,.chat-conv-top span{display:none}}
 </style>
