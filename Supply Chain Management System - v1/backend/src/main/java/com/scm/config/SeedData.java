@@ -20,6 +20,7 @@ public class SeedData implements CommandLineRunner {
     ensureUserColumn("dept_id", "BIGINT NULL");
     ensureUserColumn("public_id", "VARCHAR(20) NULL");
     ensureUserColumn("job_title", "VARCHAR(50) NULL");
+    ensureUserColumn("session_id", "VARCHAR(40) NULL");
     ensureUserColumn("public_id_key", "VARCHAR(20) NULL");
     ensureUserColumn("public_id_changed_at", "DATETIME NULL");
     Integer pidIdx=db.queryForObject("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND INDEX_NAME='uk_user_public_id_key'",Integer.class);
@@ -71,6 +72,12 @@ public class SeedData implements CommandLineRunner {
     if(chatMig==null||chatMig==0){
       for(String r:new String[]{"MANAGER","OPERATOR"})for(String c:new String[]{"chat:view","chat:send","chat:download","chat:favorite"})db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES(?,?)",r,c);
       db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('chat-v1')");
+    }
+    Integer mailMig=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='mail-v1'",Integer.class);
+    if(mailMig==null||mailMig==0){
+      for(String r:new String[]{"MANAGER","OPERATOR"})for(String c:new String[]{"mail:view","mail:reply"})db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES(?,?)",r,c);
+      db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES('MANAGER','mail:send')");
+      db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('mail-v1')");
     }
     ensureIndex("chat_message","idx_chat_msg_sender","conversation_id,sender_id,status");
     chat.backfill();

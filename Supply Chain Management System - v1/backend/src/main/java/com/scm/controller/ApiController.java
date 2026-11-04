@@ -7,6 +7,7 @@ import com.scm.service.DepartmentService;
 import com.scm.service.PublicIdService;
 import com.scm.service.BatchApprovalService;
 import com.scm.service.ChatService;
+import com.scm.service.MailService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
@@ -37,17 +38,21 @@ public class ApiController {
   private final PublicIdService publicIds;
   private final BatchApprovalService batch;
   private final ChatService chat;
+  private final MailService mail;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
 
   @PostMapping("/auth/login") public Map<String,Object> login(@RequestBody Map<String,Object> b) {
     Map<String,Object> result=svc.login(String.valueOf(b.get("username")),String.valueOf(b.get("password")));
-    String token=Jwts.builder().subject(String.valueOf(result.get("userId"))).claim("tv",result.get("tokenVersion")).issuedAt(new Date()).expiration(new Date(System.currentTimeMillis()+hours*3600000)).signWith(Keys.hmacShaKeyFor(key)).compact();
+    // 同一账号同一时间只保留最后一次登录：每次登录换一个会话号，旧令牌里的会话号对不上就会被拒绝
+    String sid=java.util.UUID.randomUUID().toString().replace("-","");
+    svc.setSession(((Number)result.get("userId")).longValue(),sid);
+    String token=Jwts.builder().subject(String.valueOf(result.get("userId"))).claim("tv",result.get("tokenVersion")).claim("sid",sid).issuedAt(new Date()).expiration(new Date(System.currentTimeMillis()+hours*3600000)).signWith(Keys.hmacShaKeyFor(key)).compact();
     return ok(Map.of("token",token,"user",result.get("user")));
   }
   @GetMapping("/auth/me") public Map<String,Object> me(@AuthenticationPrincipal SessionUser u) { return ok(svc.me(u)); }
@@ -185,4 +190,18 @@ public class ApiController {
   @GetMapping("/chat/favorites") @PreAuthorize("@permissionService.has(authentication, 'chat:favorite')") public Map<String,Object> chatFavorites(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String type,@RequestParam(required=false)String keyword,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int size) { return ok(chat.favorites(u,type,keyword,page,size)); }
   @PostMapping("/chat/messages/{id}/favorite") @PreAuthorize("@permissionService.has(authentication, 'chat:favorite')") public Map<String,Object> chatFavorite(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(chat.favorite(u,id)); }
   @DeleteMapping("/chat/favorites/{id}") @PreAuthorize("@permissionService.has(authentication, 'chat:favorite')") public Map<String,Object> chatUnfavorite(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(chat.unfavorite(u,id)); }
+
+  // ===== 站内信 =====
+  private static List<Long> ids(String csv) { List<Long> r=new ArrayList<>(); if(csv!=null)for(String x:csv.split(","))if(!x.isBlank())r.add(Long.parseLong(x.trim())); return r; }
+  @GetMapping("/mail/unread") @PreAuthorize("@permissionService.has(authentication, 'mail:view')") public Map<String,Object> mailUnread(@AuthenticationPrincipal SessionUser u) { return ok(Map.of("count",mail.unread(u))); }
+  @GetMapping("/mail/inbox") @PreAuthorize("@permissionService.has(authentication, 'mail:view')") public Map<String,Object> mailInbox(@AuthenticationPrincipal SessionUser u,@RequestParam(defaultValue="false")boolean unreadOnly,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int size) { return ok(mail.inbox(u,unreadOnly,page,size)); }
+  @GetMapping("/mail/sent") @PreAuthorize("@permissionService.has(authentication, 'mail:view')") public Map<String,Object> mailSent(@AuthenticationPrincipal SessionUser u,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int size) { return ok(mail.sent(u,page,size)); }
+  @GetMapping("/mail/options") @PreAuthorize("@permissionService.has(authentication, 'mail:send')") public Map<String,Object> mailOptions(@AuthenticationPrincipal SessionUser u) { return ok(mail.options(u)); }
+  @GetMapping("/mail/{id}") @PreAuthorize("@permissionService.has(authentication, 'mail:view')") public Map<String,Object> mailDetail(@AuthenticationPrincipal SessionUser u,@PathVariable long id) { return ok(mail.detail(u,id,perms.has(u,"mail:reply"))); }
+  @PostMapping(value="/mail",consumes="multipart/form-data") @PreAuthorize("@permissionService.has(authentication, 'mail:send')") public Map<String,Object> mailSend(@AuthenticationPrincipal SessionUser u,@RequestParam String subject,@RequestParam String body,@RequestParam String scopeType,@RequestParam(required=false)String deptIds,@RequestParam(required=false)String userIds,@RequestParam(value="files",required=false)List<org.springframework.web.multipart.MultipartFile> files) throws IOException { return ok(mail.send(u,subject,body,scopeType,ids(deptIds),ids(userIds),files)); }
+  @PostMapping(value="/mail/{id}/reply",consumes="multipart/form-data") @PreAuthorize("@permissionService.has(authentication, 'mail:reply')") public Map<String,Object> mailReply(@AuthenticationPrincipal SessionUser u,@PathVariable long id,@RequestParam String body,@RequestParam(value="files",required=false)List<org.springframework.web.multipart.MultipartFile> files) throws IOException { return ok(mail.reply(u,id,body,files)); }
+  @GetMapping("/mail/attachments/{id}") @PreAuthorize("@permissionService.has(authentication, 'mail:view')") public org.springframework.http.ResponseEntity<byte[]> mailAttachment(@AuthenticationPrincipal SessionUser u,@PathVariable long id) throws IOException {
+    ChatService.Download d=mail.attachment(u,id);
+    return org.springframework.http.ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,org.springframework.http.ContentDisposition.attachment().filename(d.name(),StandardCharsets.UTF_8).build().toString()).header("X-Content-Type-Options","nosniff").contentType(org.springframework.http.MediaType.APPLICATION_OCTET_STREAM).body(d.data());
+  }
 }

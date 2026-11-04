@@ -352,7 +352,7 @@ body:before{
 @media(max-width:390px){.supply-scene{height:145px}.scene-node{width:118px}.scene-node-purchase{left:-3px}.scene-node-stock,.scene-node-delivery{right:-3px}.scene-node small{display:none}.scene-core{left:40%;width:72px}}
 
 /* 侧边栏固定在视口内，长页面滚动时不随内容上移；菜单过长时侧边栏自身滚动 */
-.sidebar{position:sticky;top:18px;align-self:flex-start;height:calc(100vh - 36px);min-height:0;overflow-y:auto;overflow-x:hidden}
+.sidebar{position:sticky;top:18px;align-self:flex-start;height:calc(100vh - 36px);min-height:0;overflow:hidden}
 .sidebar .side-menu{flex:1 1 auto;min-height:0}
 @media(max-width:700px){.sidebar{top:9px;height:calc(100vh - 18px);min-height:0}}
 
@@ -364,3 +364,7 @@ body:before{
 .side-menu .el-sub-menu .el-icon{font-size:17px}
 .side-menu .nav-entry{display:flex;align-items:center;flex:1;min-width:0;gap:6px}
 .side-menu .el-sub-menu__title .nav-count{margin-right:6px}
+
+/* 菜单区域自己滚动，底部“数据实时同步”始终固定在最下面，不会被展开的二级菜单盖住 */
+.sidebar .side-menu{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.sidebar .sidebar-bottom{flex:none;position:relative;background:transparent}

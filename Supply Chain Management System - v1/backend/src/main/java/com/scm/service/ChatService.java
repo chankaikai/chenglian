@@ -505,6 +505,25 @@ public class ChatService {
     else del.run();
   }
 
+  /** 供站内信复用：附件同样按内容去重保存在 chat-files 目录，并占用一个文件引用（站内信不会被删除，所以引用不释放）。 */
+  public long storeAttachment(byte[] bytes, String ext) throws IOException {
+    String e = ext.toLowerCase(Locale.ROOT);
+    return IMAGE_EXT.contains(e) ? storeImage(bytes, e) : storeFile(bytes, e);
+  }
+
+  public static boolean attachmentAllowed(String ext, long size) {
+    String e = ext.toLowerCase(Locale.ROOT);
+    if (IMAGE_EXT.contains(e)) return size <= IMAGE_MAX;
+    return FILE_EXT.contains(e) && size <= FILE_MAX;
+  }
+
+  public Download readStored(long fileId, String name) throws IOException {
+    Map<String, Object> f = db.queryForMap("SELECT file_path,mime FROM chat_file WHERE id=?", fileId);
+    Path p = root.resolve((String) f.get("file_path")).normalize();
+    if (!p.startsWith(root) || !Files.isRegularFile(p)) throw new IllegalArgumentException("文件已不存在");
+    return new Download(Files.readAllBytes(p), name, String.valueOf(f.get("mime")));
+  }
+
   /** 下载结果。 */
   public record Download(byte[] data, String name, String mime) {}
 

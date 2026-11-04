@@ -12,7 +12,7 @@ const canReviewTab=computed(()=>auth.user?.role==='ADMIN'||auth.user?.role==='MA
 const resourceNames:Record<string,string>={product:'商品',partner:'合作伙伴',warehouse:'仓库',user:'用户资料',department:'部门'}
 const operationNames:Record<string,string>={CREATE:'新增',UPDATE:'修改',DELETE:'删除'}
 const statusNames:Record<string,string>={PENDING:'待审批',APPROVED:'已通过',REJECTED:'已驳回'}
-const fieldNames:Record<string,string>={code:'编码',name:'名称',category:'类别',unit:'单位',purchase_price:'采购价',sale_price:'销售价',safety_stock:'安全库存',status:'状态',type:'类型',contact:'联系人',phone:'电话',address:'地址',real_name:'姓名',employee_no:'工号',id_card:'证件号',role:'角色',username:'账号',dept_id:'所属部门',parent_id:'上级部门',manager_name:'负责人',sort_no:'排序',remark:'备注'}
+const fieldNames:Record<string,string>={code:'编码',name:'名称',category:'类别',unit:'单位',purchase_price:'采购价',sale_price:'销售价',safety_stock:'安全库存',status:'状态',type:'类型',contact:'联系人',phone:'电话',address:'地址',real_name:'姓名',employee_no:'工号',job_title:'职位',id_card:'证件号',role:'角色',username:'账号',dept_id:'所属部门',parent_id:'上级部门',manager_name:'负责人',sort_no:'排序',remark:'备注'}
 function fieldName(k:string){return fieldNames[k]||k}
 function show(v:any){if(v===null||v===undefined||v==='')return '（空）';return String(v)}
 function diffs(row:any){

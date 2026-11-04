@@ -26,7 +26,7 @@ public class MasterDataChangeService {
       "partner",List.of("code","name","type","contact","phone","address","status"),
       "warehouse",List.of("code","name","address","status"),
       "department",List.of("code","name","parent_id","sort_no","remark","status"),
-      "user",List.of("real_name","employee_no","id_card","phone"));
+      "user",List.of("real_name","employee_no","id_card","phone","job_title"));
   private static final Map<String,String> LABELS=Map.of("product","商品","partner","合作伙伴","warehouse","仓库","department","部门","user","用户资料");
   private static String table(String resource){return "user".equals(resource)?"sys_user":resource;}
   private final JdbcTemplate db;
