@@ -332,7 +332,7 @@ public class ChatService {
   }
 
   private String jsonField(String content, String key) {
-    try { Object v = json.readTree(content).get(key); return v == null ? "" : v.asText(); } catch (Exception e) { return ""; }
+    try { com.fasterxml.jackson.databind.JsonNode v = json.readTree(content).get(key); return v == null ? "" : v.asText(); } catch (Exception e) { return ""; }
   }
 
   private Map<String, Object> writable(SessionUser u, long convId) {
