@@ -26,14 +26,15 @@ public class MasterDataChangeService {
       "partner",List.of("code","name","type","contact","phone","address","status"),
       "warehouse",List.of("code","name","address","status"),
       "department",List.of("code","name","parent_id","sort_no","remark","status"),
-      "user",List.of("real_name","employee_no","id_card","phone","dept_id"));
+      "user",List.of("real_name","employee_no","id_card","phone"));
   private static final Map<String,String> LABELS=Map.of("product","商品","partner","合作伙伴","warehouse","仓库","department","部门","user","用户资料");
   private static String table(String resource){return "user".equals(resource)?"sys_user":resource;}
   private final JdbcTemplate db;
   private final ObjectMapper mapper;
   private final PermissionService permissions;
+  private final AuditLogger auditLogger;
 
-  public MasterDataChangeService(JdbcTemplate db,ObjectMapper mapper,PermissionService permissions){this.db=db;this.mapper=mapper;this.permissions=permissions;}
+  public MasterDataChangeService(JdbcTemplate db,ObjectMapper mapper,PermissionService permissions,AuditLogger auditLogger){this.auditLogger=auditLogger;this.db=db;this.mapper=mapper;this.permissions=permissions;}
 
   /** Returns null for admin changes (which apply immediately), otherwise creates an approval request. */
   @Transactional
@@ -159,7 +160,7 @@ public class MasterDataChangeService {
   private boolean sameSnapshot(Map<String,Object> before,Map<String,Object> current){for(Map.Entry<String,Object> entry:before.entrySet()){Object left=entry.getValue(),right=current.get(entry.getKey());if(left instanceof Number&&right instanceof Number){if(new BigDecimal(left.toString()).compareTo(new BigDecimal(right.toString()))!=0)return false;}else if(!Objects.equals(left==null?null:String.valueOf(left),right==null?null:String.valueOf(right)))return false;}return true;}
   private Long referencedCount(String resource,long id){String sql=switch(resource){case "product"->"SELECT (SELECT COUNT(*) FROM order_item WHERE product_id=?)+(SELECT COUNT(*) FROM inventory_batch WHERE product_id=?)";case "partner"->"SELECT COUNT(*) FROM biz_order WHERE partner_id=?";case "department"->"SELECT (SELECT COUNT(*) FROM department WHERE parent_id=?)+(SELECT COUNT(*) FROM sys_user WHERE dept_id=?)";default->"SELECT (SELECT COUNT(*) FROM biz_order WHERE warehouse_id=?)+(SELECT COUNT(*) FROM inventory_balance WHERE warehouse_id=?)";};return "partner".equals(resource)?db.queryForObject(sql,Long.class,id):db.queryForObject(sql,Long.class,id,id);}
   private Object blankToNull(String value){return value==null||value.isBlank()?null:value;}
-  private void audit(long userId,String action,String resource,long id,String detail){db.update("INSERT INTO audit_log(user_id,action,resource,resource_id,detail,ip) VALUES(?,?,?,?,?,?)",userId,action,resource,id,detail,com.scm.security.ClientIp.resolve());}
+  private void audit(long userId,String action,String resource,long id,String detail){auditLogger.log(userId,action,"MASTER_CHANGE".equals(resource)?resource:resource,id,detail);}
   private void notifyRole(String role,String title,String content,String type,long ref){db.update("INSERT INTO notification(user_id,title,content,type,ref_id) SELECT id,?,?,?,? FROM sys_user WHERE role=? AND status=1",title,content,type,ref,role);}
   private void notifyUser(long userId,String title,String content,String type,long ref){db.update("INSERT INTO notification(user_id,title,content,type,ref_id) VALUES(?,?,?,?,?)",userId,title,content,type,ref);}
 }

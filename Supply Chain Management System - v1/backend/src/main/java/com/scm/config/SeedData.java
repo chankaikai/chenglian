@@ -20,6 +20,7 @@ public class SeedData implements CommandLineRunner {
     ensureUserColumn("dept_id", "BIGINT NULL");
     ensureUserColumn("public_id", "VARCHAR(20) NULL");
     ensureUserColumn("job_title", "VARCHAR(50) NULL");
+    ensureDepartmentColumn("manager_id", "BIGINT NULL");
     ensureOrderItemColumn("shipped_qty", "DECIMAL(18,3) NOT NULL DEFAULT 0");
     seedRolePermissions();
     // One-time upgrade for existing databases; later template edits remain authoritative.
@@ -66,18 +67,37 @@ public class SeedData implements CommandLineRunner {
     }
   }
   private void ensureUserColumn(String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME=?",Integer.class,name);if(n==null||n==0)db.execute("ALTER TABLE sys_user ADD COLUMN "+name+" "+definition);}
+  /** 演示部门：仓储部（一级）→ 入库组（二级）→ 上海仓储组（三级）。负责人是经理，admin 与 operator 只是成员。 */
   private void seedDepartments(){
-    Integer n=db.queryForObject("SELECT COUNT(*) FROM department",Integer.class);if(n!=null&&n>0)return;
-    db.update("INSERT INTO department(code,name,parent_id,sort_no,remark,status) VALUES('HQ','澄链总部',NULL,0,'集团总部',1)");
-    long hq=db.queryForObject("SELECT id FROM department WHERE code='HQ'",Long.class);
-    String[][] kids={{"OPS","运营管理部","1"},{"PUR","采购部","2"},{"SAL","销售部","3"},{"WMS","仓储物流部","4"}};
-    for(String[] k:kids)db.update("INSERT INTO department(code,name,parent_id,sort_no,status) VALUES(?,?,?,?,1)",k[0],k[1],hq,Integer.parseInt(k[2]));
-    long wms=db.queryForObject("SELECT id FROM department WHERE code='WMS'",Long.class);
-    db.update("INSERT INTO department(code,name,parent_id,sort_no,status) VALUES('WMS-SH','上海仓储组',?,1,1)",wms);
-    db.update("UPDATE sys_user SET dept_id=(SELECT id FROM department WHERE code='HQ') WHERE username='admin' AND dept_id IS NULL");
-    db.update("UPDATE sys_user SET dept_id=(SELECT id FROM department WHERE code='OPS') WHERE username='manager' AND dept_id IS NULL");
-    db.update("UPDATE sys_user SET dept_id=(SELECT id FROM department WHERE code='PUR') WHERE username='operator' AND dept_id IS NULL");
+    Integer n=db.queryForObject("SELECT COUNT(*) FROM department",Integer.class);
+    Long manager=db.query("SELECT id FROM sys_user WHERE username='manager'",rs->rs.next()?rs.getLong(1):null);
+    Integer hasCk=db.queryForObject("SELECT COUNT(*) FROM department WHERE code='CK'",Integer.class);
+    if(hasCk==null||hasCk==0){
+      db.update("INSERT INTO department(code,name,parent_id,manager_id,sort_no,remark,status) VALUES('CK','仓储部',NULL,?,1,'负责仓库收发与库存管理',1)",manager);
+      long ck=db.queryForObject("SELECT id FROM department WHERE code='CK'",Long.class);
+      db.update("INSERT INTO department(code,name,parent_id,manager_id,sort_no,status) VALUES('CK-RK','入库组',?,?,1,1)",ck,manager);
+      long rk=db.queryForObject("SELECT id FROM department WHERE code='CK-RK'",Long.class);
+      db.update("INSERT INTO department(code,name,parent_id,manager_id,sort_no,status) VALUES('CK-RK-SH','上海仓储小组',?,?,1,1)",rk,manager);
+    }
+    if(n==null||n==0){
+      db.update("INSERT INTO department(code,name,parent_id,manager_id,sort_no,status) VALUES('YY','运营部',NULL,?,2,1)",manager);
+      db.update("INSERT INTO department(code,name,parent_id,manager_id,sort_no,status) VALUES('CG','采购部',NULL,?,3,1)",manager);
+      db.update("INSERT INTO department(code,name,parent_id,manager_id,sort_no,status) VALUES('XS','销售部',NULL,?,4,1)",manager);
+    }
+    // 旧版本留下的没有负责人的部门，统一补上经理，保证“每个部门必须有负责人”
+    if(manager!=null)db.update("UPDATE department SET manager_id=? WHERE manager_id IS NULL",manager);
+    // 旧版本每个用户只有一个 dept_id，迁移成多对多关系
+    db.update("INSERT IGNORE INTO user_department(user_id,dept_id) SELECT id,dept_id FROM sys_user WHERE dept_id IS NOT NULL AND EXISTS (SELECT 1 FROM department d WHERE d.id=sys_user.dept_id)");
+    Long ck=db.query("SELECT id FROM department WHERE code='CK'",rs->rs.next()?rs.getLong(1):null);
+    if(ck!=null){
+      Integer seeded=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='demo-ck-members-v1'",Integer.class);
+      if(seeded==null||seeded==0){
+        for(String u:java.util.List.of("admin","manager","operator"))db.update("INSERT IGNORE INTO user_department(user_id,dept_id) SELECT id,? FROM sys_user WHERE username=?",ck,u);
+        db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('demo-ck-members-v1')");
+      }
+    }
   }
+  private void ensureDepartmentColumn(String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='department' AND COLUMN_NAME=?",Integer.class,name);if(n==null||n==0)db.execute("ALTER TABLE department ADD COLUMN "+name+" "+definition);}
   private void ensureOrderItemColumn(String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='order_item' AND COLUMN_NAME=?",Integer.class,name);if(n==null||n==0)db.execute("ALTER TABLE order_item ADD COLUMN "+name+" "+definition);}
   private void seedRolePermissions(){
     initializeRole("ADMIN",db.queryForList("SELECT permission_code FROM permission",String.class));
