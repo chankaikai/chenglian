@@ -91,7 +91,7 @@ public class MasterDataChangeService {
 
   @Transactional
   public Map<String,Object> review(SessionUser actor,long id,boolean approved,String comment){
-    String needed=approved?"approval:approve":"approval:reject";
+    String needed=approved?"master_data:approve":"approval:reject";
     if(!permissions.has(actor,needed))throw new AccessDeniedException("缺少审批权限");
     if(!approved&&(comment==null||comment.isBlank()))throw new IllegalArgumentException("驳回原因必填");
     List<Map<String,Object>> rows=db.queryForList("SELECT * FROM master_data_change_request WHERE id=? FOR UPDATE",id);
@@ -152,7 +152,7 @@ public class MasterDataChangeService {
     if("ADMIN".equals(actor.role()))return true;
     return "MANAGER".equals(actor.role())&&"MANAGER".equals(request.get("reviewer_role"))&&"OPERATOR".equals(request.get("requester_role"));
   }
-  private boolean hasApprovalPermission(SessionUser actor){return "ADMIN".equals(actor.role())||permissions.has(actor,"approval:view")||permissions.has(actor,"approval:approve")||permissions.has(actor,"approval:reject");}
+  private boolean hasApprovalPermission(SessionUser actor){return "ADMIN".equals(actor.role())||permissions.has(actor,"approval:view")||permissions.has(actor,"master_data:approve")||permissions.has(actor,"approval:approve")||permissions.has(actor,"approval:reject");}
   private List<String> fields(String resource){List<String> result=FIELDS.get(resource);if(result==null)throw new IllegalArgumentException("不支持的资料类型");return result;}
   private String write(Object value){try{return mapper.writeValueAsString(value);}catch(Exception e){throw new IllegalStateException("无法保存变更内容",e);}}
   private Map<String,Object> readMap(String value){if(value==null||value.isBlank())return Map.of();try{return mapper.readValue(value,new TypeReference<LinkedHashMap<String,Object>>(){});}catch(Exception e){throw new IllegalStateException("资料变更记录格式错误",e);}}

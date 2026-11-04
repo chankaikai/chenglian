@@ -28,9 +28,34 @@ public class ScmService {
     return r.isEmpty()?null:r.get(0);
   }
   public int tokenVersion(long id){List<Integer> r=db.queryForList("SELECT token_version FROM sys_user WHERE id=?",Integer.class,id);return r.isEmpty()||r.get(0)==null?0:r.get(0);}
+  private static final int LOGIN_MAX_FAILS=5,LOGIN_LOCK_MINUTES=15;
+  /** 锁定期间即使密码正确也拒绝；锁定到期后清零并写解锁日志。 */
+  private void loginGuardCheck(String key,String ip){
+    List<Map<String,Object>> r=db.queryForList("SELECT locked_until,TIMESTAMPDIFF(SECOND,NOW(),locked_until) remain FROM login_attempt WHERE username_key=? AND ip=?",key,ip);
+    if(r.isEmpty()||r.get(0).get("locked_until")==null)return;
+    long remain=((Number)r.get(0).get("remain")).longValue();
+    if(remain>0){long m=(remain+59)/60;throw new IllegalArgumentException("登录失败次数过多，账号已被临时锁定，请 "+m+" 分钟后再试");}
+    db.update("UPDATE login_attempt SET locked_until=NULL,fail_count=0 WHERE username_key=? AND ip=?",key,ip);
+    Long uid=db.query("SELECT id FROM sys_user WHERE username=?",rs->rs.next()?rs.getLong(1):null,key);
+    rawAudit(uid,"LOGIN_UNLOCKED","AUTH",uid==null?0:uid,"登录锁定已到期自动解锁（登录名 "+key+"，来源 IP "+ip+"）");
+  }
+  private void loginGuardFail(String key,String ip,Long userId,String identifier){
+    db.update("INSERT INTO login_attempt(username_key,ip,fail_count) VALUES(?,?,1) ON DUPLICATE KEY UPDATE fail_count=fail_count+1",key,ip);
+    Integer fails=db.queryForObject("SELECT fail_count FROM login_attempt WHERE username_key=? AND ip=?",Integer.class,key,ip);
+    if(fails!=null&&fails>=LOGIN_MAX_FAILS){
+      db.update("UPDATE login_attempt SET locked_until=DATE_ADD(NOW(),INTERVAL "+LOGIN_LOCK_MINUTES+" MINUTE) WHERE username_key=? AND ip=? AND locked_until IS NULL",key,ip);
+      rawAudit(userId,"LOGIN_LOCKED","AUTH",userId==null?0:userId,"登录名「"+identifier+"」从 IP "+ip+" 连续输错密码 "+LOGIN_MAX_FAILS+" 次，已锁定 "+LOGIN_LOCK_MINUTES+" 分钟");
+    }
+  }
+  private void rawAudit(Long userId,String action,String resource,long id,String detail){db.update("INSERT INTO audit_log(user_id,action,resource,resource_id,detail,ip) VALUES(?,?,?,?,?,?)",userId,action,resource,id,detail,com.scm.security.ClientIp.resolve());}
   public Map<String,Object> login(String username,String password) {
-    List<Map<String,Object>> rows=db.queryForList("SELECT * FROM sys_user WHERE username=? AND status=1",username);
-    if(rows.isEmpty() || !passwords.matches(password, String.valueOf(rows.get(0).get("password")))) throw new IllegalArgumentException("用户名或密码错误");
+    String identifier=username==null?"":username.trim(),key=identifier.toLowerCase(),ip=com.scm.security.ClientIp.resolve();
+    loginGuardCheck(key,ip);
+    List<Map<String,Object>> rows=db.queryForList("SELECT * FROM sys_user WHERE username=? AND status=1",identifier);
+    if(rows.isEmpty()){List<Map<String,Object>> alt=db.queryForList("SELECT * FROM sys_user WHERE status=1 AND (phone=? OR LOWER(public_id)=?)",identifier,key);if(alt.size()==1)rows=alt;}
+    if(rows.isEmpty() || !passwords.matches(password, String.valueOf(rows.get(0).get("password")))){loginGuardFail(key,ip,rows.isEmpty()?null:((Number)rows.get(0).get("id")).longValue(),identifier);throw new IllegalArgumentException("用户名或密码错误");}
+    db.update("DELETE FROM login_attempt WHERE username_key=? AND ip=?",key,ip);
+    rawAudit(((Number)rows.get(0).get("id")).longValue(),"LOGIN_SUCCESS","AUTH",((Number)rows.get(0).get("id")).longValue(),"用户「"+(rows.get(0).get("real_name")==null?rows.get(0).get("username"):rows.get(0).get("real_name"))+"」（账号 "+rows.get(0).get("username")+"）登录成功，来源 IP "+ip);
     Map<String,Object> row=rows.get(0);Map<String,Object> user=new LinkedHashMap<>();long id=((Number)row.get("id")).longValue();String role=String.valueOf(row.get("role"));user.put("id",id);user.put("username",row.get("username"));user.put("realName",row.get("real_name"));user.put("role",role);user.put("employeeNo",row.get("employee_no"));user.put("idCard",row.get("id_card"));user.put("phone",row.get("phone"));user.put("avatarUrl",row.get("avatar_url"));user.put("mustChangePassword",((Number)row.get("must_change_password")).intValue()==1);user.put("permissions",new ArrayList<>(permissionService.permissions(id,role)));return Map.of("user",user,"userId",row.get("id"),"tokenVersion",row.get("token_version")==null?0:((Number)row.get("token_version")).intValue());
   }
   private Map<String,Object> publicUser(Map<String,Object> m) { Map<String,Object> x=new LinkedHashMap<>(m); x.remove("password"); return x; }
@@ -85,7 +110,7 @@ public class ScmService {
     db.update("UPDATE biz_order SET status='PENDING',reject_reason=NULL WHERE id=?",id); notifyRole("MANAGER","待审批订单",o.get("order_no")+" 等待审批","APPROVAL",id); audit(u,"SUBMIT","ORDER",id,String.valueOf(o.get("order_no"))); return order(id);
   }
   @Transactional public Map<String,Object> approve(SessionUser u,long id,boolean approved,String comment) {
-    mustPermission(u,approved?"approval:approve":"approval:reject");lockOrder(id); Map<String,Object> o=order(id); if(!"PENDING".equals(o.get("status")))throw new IllegalArgumentException("订单不在待审批状态"); if(!"ADMIN".equals(u.role())&&((Number)o.get("created_by")).longValue()==u.id())throw new IllegalArgumentException("提交人不得审批自己的单据");if(!approved&&(comment==null||comment.isBlank()))throw new IllegalArgumentException("驳回原因必填");
+    lockOrder(id); Map<String,Object> o=order(id);mustPermission(u,approved?("PURCHASE".equals(o.get("order_type"))?"purchase:approve":"sale:approve"):"approval:reject"); if(!"PENDING".equals(o.get("status")))throw new IllegalArgumentException("订单不在待审批状态"); if(!"ADMIN".equals(u.role())&&((Number)o.get("created_by")).longValue()==u.id())throw new IllegalArgumentException("提交人不得审批自己的单据");if(!approved&&(comment==null||comment.isBlank()))throw new IllegalArgumentException("驳回原因必填");
     List<Map<String,Object>> reserveItems=List.of();
     if(approved && "SALE".equals(o.get("order_type"))){reserveItems=itemsByProduct(o);for(Map<String,Object> item:reserveItems){BigDecimal free=availableLocked(lng(o.get("warehouse_id")),lng(item.get("product_id"))).subtract(reservedLocked(lng(o.get("warehouse_id")),lng(item.get("product_id")))); if(free.compareTo(bd(item.get("quantity")))<0)throw new IllegalArgumentException("库存不足："+item.get("product_name")+" 可用 "+free.max(BigDecimal.ZERO)+"（已扣除其他已批准订单占用的库存），需求 "+item.get("quantity"));}}
     String status=approved?"APPROVED":"REJECTED"; db.update("UPDATE biz_order SET status=?,approved_by=?,approved_at=NOW(),reject_reason=? WHERE id=? AND status='PENDING'",status,u.id(),approved?null:comment,id);

@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS stock_reservation (id BIGINT PRIMARY KEY AUTO_INCREME
 
 CREATE TABLE IF NOT EXISTS department (id BIGINT PRIMARY KEY AUTO_INCREMENT, code VARCHAR(30) NOT NULL UNIQUE, name VARCHAR(60) NOT NULL, parent_id BIGINT NULL, sort_no INT NOT NULL DEFAULT 0, remark VARCHAR(200) NULL, status TINYINT NOT NULL DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, INDEX idx_department_parent(parent_id));
 
+CREATE TABLE IF NOT EXISTS login_attempt (username_key VARCHAR(100) NOT NULL, ip VARCHAR(50) NOT NULL, fail_count INT NOT NULL DEFAULT 0, locked_until DATETIME NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY(username_key,ip));
+
 INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES
 ('user:view','系统与用户','查看用户列表'),('user:create','系统与用户','创建用户'),('user:edit','系统与用户','编辑用户'),('user:disable','系统与用户','启用/禁用用户'),('user:reset_pwd','系统与用户','重置密码'),('user:assign_role','系统与用户','分配角色'),('user:assign_perm','系统与用户','分配细粒度权限'),
 ('product:view','基础资料','查看商品'),('product:create','基础资料','创建商品'),('product:edit','基础资料','编辑商品'),('product:delete','基础资料','删除商品'),('product:enable','基础资料','启用/停用商品'),('product:history','基础资料','查看商品历史'),
@@ -33,3 +35,4 @@ INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUE
 ('inventory:view','库存','查看库存'),('inventory:movement','库存','查看库存流水'),('inventory:warning','库存','查看库存预警'),
 ('notification:view','通知与报表','查看通知'),('notification:read','通知与报表','处理通知'),('report:view','通知与报表','查看报表'),('report:export','通知与报表','导出报表'),('dashboard:view','工作台','查看工作台');
 INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('department:view','系统与用户','查看部门'),('department:create','系统与用户','创建部门'),('department:edit','系统与用户','编辑部门'),('department:delete','系统与用户','删除部门');
+INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('purchase:export','采购','导出采购订单'),('sale:export','销售','导出销售订单'),('inventory:export','库存','导出库存'),('log:export','系统与用户','导出操作日志'),('purchase:approve','审批','批准采购订单'),('sale:approve','审批','批准销售订单'),('master_data:approve','审批','批准资料变更'),('department:member_add','系统与用户','部门增加人员'),('department:member_edit','系统与用户','部门编辑人员'),('department:member_move','系统与用户','部门调动人员'),('department:member_remove','系统与用户','部门移出人员'),('chat:view','群组空间','查看群组空间'),('chat:send','群组空间','发送消息'),('chat:download','群组空间','下载聊天文件'),('chat:favorite','群组空间','收藏聊天内容');
