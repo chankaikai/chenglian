@@ -185,7 +185,7 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
           <footer v-if="canSend&&!readOnly" class="chat-input">
             <div class="chat-tools"><el-button text :icon="Paperclip" @click="fileInput?.click()">图片 / 文件</el-button><span class="form-tip">Enter 发送，Shift+Enter 换行；可粘贴或拖入文件。图片 ≤10MB，文件 ≤30MB</span></div>
             <input ref="fileInput" type="file" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip" @change="(e:any)=>{queueFiles(e.target.files);e.target.value=''}"/>
-            <div class="chat-box"><el-input v-model="text" type="textarea" :rows="3" maxlength="2000" show-word-limit resize="none" placeholder="输入消息" @keydown="onKey" @paste="onPaste"/><el-button type="primary" :disabled="!text.trim()" @click="sendText">发送</el-button></div>
+            <div class="chat-box"><el-input v-model="text" type="textarea" :rows="2" maxlength="2000" show-word-limit resize="none" placeholder="输入消息" @keydown="onKey" @paste="onPaste"/><el-button type="primary" :disabled="!text.trim()" @click="sendText">发送</el-button></div>
           </footer>
           <footer v-else-if="!canSend" class="chat-readonly">当前账号没有发送消息的权限。</footer>
         </template>
@@ -229,16 +229,16 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
   </div>
 </template>
 <style>
-.chat-shell{display:grid;grid-template-columns:290px minmax(0,1fr);gap:0;padding:0!important;height:calc(100vh - 250px);min-height:460px;overflow:hidden;position:relative}
-.chat-side{border-right:1px solid rgba(124,145,194,.16);overflow:auto}
+.chat-shell{display:grid;grid-template-columns:290px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;padding:0!important;height:calc(100dvh - 230px);min-height:480px;overflow:hidden;position:relative}
+.chat-side{border-right:1px solid rgba(124,145,194,.16);overflow:auto;min-height:0}
 .chat-conv{display:flex;gap:10px;align-items:center;padding:12px 14px;cursor:pointer;position:relative}
 .chat-conv:hover,.chat-conv.on{background:rgba(99,119,255,.08)}
 .chat-conv-main{min-width:0;flex:1}.chat-conv-top{display:flex;justify-content:space-between;gap:6px}.chat-conv-top b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-conv-last{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-main{display:flex;flex-direction:column;min-width:0;position:relative}
-.chat-head{padding:12px 18px;border-bottom:1px solid rgba(124,145,194,.16);display:flex;align-items:center;gap:6px}
+.chat-main{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;position:relative;overflow:hidden}
+.chat-head,.chat-readonly{flex:none}.chat-head{padding:12px 18px;border-bottom:1px solid rgba(124,145,194,.16);display:flex;align-items:center;gap:6px}
 .chat-readonly{padding:8px 18px;background:#fff4df;color:#a8691a;font-size:12px}
-.chat-list{flex:1;overflow:auto;padding:14px 18px}
+.chat-list{flex:1 1 0;min-height:60px;overflow:auto;padding:14px 18px}
 .chat-time{text-align:center;color:#a0a9bd;font-size:11px;margin:12px 0 8px}.chat-sys{text-align:center;color:#a0a9bd;font-size:11px;margin:8px 0}
 .chat-row{display:flex;gap:8px;margin:10px 0;align-items:flex-start}.chat-row.mine{flex-direction:row-reverse}
 .chat-body{max-width:68%;display:flex;flex-direction:column}.chat-row.mine .chat-body{align-items:flex-end}
@@ -249,8 +249,8 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
 .chat-img{max-width:240px;max-height:200px;border-radius:6px;display:block;cursor:zoom-in}.chat-img-ph{width:160px;height:100px;background:#e9edf7;color:#9aa5bf;display:grid;place-items:center;font-size:12px;cursor:default}
 .chat-file{display:flex;gap:10px;align-items:center;cursor:pointer;min-width:180px}.chat-file-name{font-size:13px;font-weight:600;word-break:break-all}
 .chat-meta{display:flex;gap:10px;margin-top:3px;align-items:center}.chat-meta a{cursor:pointer;color:#536dfe;display:inline-flex;align-items:center;gap:2px}
-.chat-new{position:absolute;right:24px;bottom:190px;background:#536dfe;color:#fff;border-radius:16px;padding:5px 12px;font-size:12px;cursor:pointer;box-shadow:0 6px 16px #536dfe44}
-.chat-input{border-top:1px solid rgba(124,145,194,.16);padding:8px 14px 12px}.chat-tools{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.chat-new{position:absolute;right:24px;bottom:150px;background:#536dfe;color:#fff;border-radius:16px;padding:5px 12px;font-size:12px;cursor:pointer;box-shadow:0 6px 16px #536dfe44}
+.chat-input{flex:none;background:rgba(255,255,255,.92);border-top:1px solid rgba(124,145,194,.16);padding:8px 14px 12px}.chat-tools{display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap}
 .chat-box{display:flex;gap:10px;align-items:flex-end}.chat-box .el-textarea{flex:1}
 .chat-drop{position:absolute;inset:0;background:rgba(83,109,254,.12);border:2px dashed #536dfe;display:grid;place-items:center;font-size:16px;color:#536dfe;pointer-events:none}
 @media(max-width:800px){.chat-shell{grid-template-columns:110px minmax(0,1fr)}.chat-conv-last,.chat-conv-top span{display:none}}
