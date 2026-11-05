@@ -4,7 +4,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 export const http = axios.create({ baseURL: '/api/v1', timeout: 20000 })
 http.interceptors.request.use(config => { const token = localStorage.getItem('scm_token'); if (token) config.headers.Authorization = `Bearer ${token}`; return config })
 let kicking = false
-http.interceptors.response.use(r => r, e => {
+http.interceptors.response.use(r => r, async e => {
+  // 下载/预览接口的 responseType 是 blob，出错时服务端的 JSON 也被包成了 Blob，要先解出来才能看到真正的原因
+  if (e.response?.data instanceof Blob) { try { e.response.data = JSON.parse(await e.response.data.text()) } catch { /* 不是 JSON，保持原样 */ } }
   const message = e.response?.data?.message || '网络连接失败，请确认服务已启动'
   const replaced = e.response?.status === 401 && e.response?.data?.code === 'SESSION_REPLACED'
   if (replaced) {

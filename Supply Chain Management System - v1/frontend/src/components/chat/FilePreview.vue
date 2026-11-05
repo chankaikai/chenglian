@@ -46,7 +46,7 @@ async function load(){
       const wb=XLSX.read(await blob.arrayBuffer(),{type:'array'})
       sheets.value=wb.SheetNames.slice(0,20).map((n:string)=>({name:n,html:XLSX.utils.sheet_to_html(wb.Sheets[n])}))
     }else url.value=URL.createObjectURL(new Blob([blob],{type:MIME_BY_EXT[ext]||blob.type}))
-  }catch(e:any){error.value='预览失败：文件可能已损坏或无法在浏览器中解析，可以尝试下载后查看'}
+  }catch(e:any){console.error('文件预览失败',e);error.value='预览失败：'+(e?.response?.data?.message||e?.message||'未知错误')+'。可以尝试下载后用本地软件打开'}
   finally{loading.value=false}
 }
 watch(()=>[props.modelValue,props.messageId,props.url],load)
