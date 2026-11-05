@@ -37,11 +37,24 @@ public final class ExcelExporter {
   public static final Map<String, String> ENABLED = Map.of("1", "启用", "0", "停用");
   public static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-  public static byte[] build(String title, String sheetName, List<Col> cols, List<Map<String, Object>> rows, String exportedBy) {
+  /** 配色主题：标题栏、表头、斑马纹、信息行四个颜色（RGB）。默认沿用报表中心的深蓝，基础资料各用一种颜色便于区分。 */
+  public record Theme(int title, int head, int band, int soft) {
+    public static final Theme NAVY = new Theme(0x1F3A6E, 0x2F549E, 0xF3F6FC, 0xE8EEFA);
+    public static final Theme INDIGO = new Theme(0x3B3F9E, 0x5560C8, 0xF3F4FD, 0xE6E8FA);
+    public static final Theme GREEN = new Theme(0x1B6B4F, 0x2E9170, 0xF1FAF6, 0xDFF3EA);
+    public static final Theme ORANGE = new Theme(0xA9531A, 0xD9792B, 0xFFF7EE, 0xFDE9D3);
+    public static final Theme PURPLE = new Theme(0x5B3A9E, 0x7E5CC8, 0xF7F3FD, 0xEAE1FA);
+    public static final Theme TEAL = new Theme(0x14707A, 0x24A0AC, 0xF0FAFB, 0xD9F1F3);
+  }
+  private static XSSFColor rgb(int v) { return rgb((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF); }
+
+  public static byte[] build(String title, String sheetName, List<Col> cols, List<Map<String, Object>> rows, String exportedBy) { return build(title, sheetName, cols, rows, exportedBy, Theme.NAVY); }
+
+  public static byte[] build(String title, String sheetName, List<Col> cols, List<Map<String, Object>> rows, String exportedBy, Theme theme) {
     try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       Sheet sheet = wb.createSheet(sheetName);
       int last = Math.max(cols.size() - 1, 0);
-      XSSFColor navy = rgb(0x1F, 0x3A, 0x6E), band = rgb(0xF3, 0xF6, 0xFC), line = rgb(0xC9, 0xD3, 0xE6), soft = rgb(0xE8, 0xEE, 0xFA);
+      XSSFColor navy = rgb(theme.title()), band = rgb(theme.band()), line = rgb(0xC9, 0xD3, 0xE6), soft = rgb(theme.soft());
 
       XSSFFont titleFont = font(wb, 16, true, rgb(255, 255, 255)), infoFont = font(wb, 10, false, rgb(0x55, 0x60, 0x7A)), headFont = font(wb, 11, true, rgb(255, 255, 255)), bodyFont = font(wb, 10, false, rgb(0x22, 0x2B, 0x45));
 
@@ -49,7 +62,7 @@ public final class ExcelExporter {
       titleStyle.setIndention((short) 1);
       XSSFCellStyle infoStyle = base(wb, soft, infoFont, HorizontalAlignment.LEFT, false, line);
       infoStyle.setIndention((short) 1);
-      XSSFCellStyle headStyle = base(wb, rgb(0x2F, 0x54, 0x9E), headFont, HorizontalAlignment.CENTER, true, line);
+      XSSFCellStyle headStyle = base(wb, rgb(theme.head()), headFont, HorizontalAlignment.CENTER, true, line);
 
       Row titleRow = sheet.createRow(0); titleRow.setHeightInPoints(34);
       Row infoRow = sheet.createRow(1); infoRow.setHeightInPoints(22);

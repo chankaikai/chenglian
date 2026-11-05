@@ -10,6 +10,7 @@ import com.scm.service.ChatService;
 import com.scm.service.MailService;
 import com.scm.service.RoleService;
 import com.scm.service.UserImportService;
+import com.scm.service.ShortcutService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
@@ -43,10 +44,11 @@ public class ApiController {
   private final MailService mail;
   private final RoleService roles;
   private final UserImportService userImport;
+  private final ShortcutService shortcuts;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, RoleService roles, UserImportService userImport, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.roles=roles; this.userImport=userImport; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, RoleService roles, UserImportService userImport, ShortcutService shortcuts, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.roles=roles; this.userImport=userImport; this.shortcuts=shortcuts; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
@@ -223,4 +225,22 @@ public class ApiController {
     return org.springframework.http.ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,org.springframework.http.ContentDisposition.attachment().filename(name,java.nio.charset.StandardCharsets.UTF_8).build().toString()).contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).body(userImport.template(u));
   }
   @PostMapping(value="/users/import",consumes="multipart/form-data") @PreAuthorize("@permissionService.has(authentication, 'user:import')") public Map<String,Object> importUsers(@AuthenticationPrincipal SessionUser u,@RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws IOException { return ok(userImport.importUsers(u,file)); }
+
+  // ===== 实时角标 =====
+  /** 一次返回各处的未读数和待办数，前端统一轮询这个接口，不再各页面各自刷新。 */
+  @GetMapping("/badges") public Map<String,Object> badges(@AuthenticationPrincipal SessionUser u) {
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("chat",perms.has(u,"chat:view")?chat.unreadTotal(u):0);
+    m.put("mail",perms.has(u,"mail:view")?mail.unread(u):0);
+    m.put("approvals",svc.approvalCount(u));
+    m.put("notifications",perms.has(u,"notification:view")||perms.has(u,"notification:read")?svc.unread(u.id()):0);
+    return ok(m);
+  }
+  // ===== 工作台快捷方式 =====
+  @GetMapping("/shortcuts") public Map<String,Object> shortcutList(@AuthenticationPrincipal SessionUser u) { return ok(Map.of("items",shortcuts.list(u.id()))); }
+  @PutMapping("/shortcuts") public Map<String,Object> shortcutSave(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) {
+    Object raw=b.get("items"); List<Map<String,Object>> items=new ArrayList<>();
+    if(raw instanceof List<?> l)for(Object o:l)if(o instanceof Map<?,?> mm){Map<String,Object> x=new LinkedHashMap<>();mm.forEach((k,v)->x.put(String.valueOf(k),v));items.add(x);}
+    return ok(Map.of("items",shortcuts.replace(u.id(),items)));
+  }
 }

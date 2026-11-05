@@ -59,3 +59,6 @@ INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUE
 CREATE TABLE IF NOT EXISTS sys_role (id BIGINT PRIMARY KEY AUTO_INCREMENT, code VARCHAR(30) NOT NULL UNIQUE, name VARCHAR(50) NOT NULL, base_role VARCHAR(10) NOT NULL, builtin TINYINT NOT NULL DEFAULT 0, status TINYINT NOT NULL DEFAULT 1, remark VARCHAR(200) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
 INSERT IGNORE INTO sys_role(code,name,base_role,builtin,remark) VALUES ('ADMIN','系统管理员','ADMIN',1,'拥有全部权限'),('MANAGER','运营经理','MANAGER',1,'负责部门管理与审批复核'),('OPERATOR','业务专员','OPERATOR',1,'处理日常业务');
 INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('user:import','系统与用户','批量导入用户');
+
+-- ===== 工作台快捷方式（每人自己的） =====
+CREATE TABLE IF NOT EXISTS user_shortcut (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, label VARCHAR(30) NOT NULL, path VARCHAR(80) NOT NULL, color VARCHAR(9) NULL, sort_no INT NOT NULL DEFAULT 0, INDEX idx_user_shortcut(user_id,sort_no));
