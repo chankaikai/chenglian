@@ -565,6 +565,42 @@ public class ChatService {
     return new Download(Files.readAllBytes(p), name, String.valueOf(f.get("mime")));
   }
 
+  /** 云上云复用：原样保存任意文件（按内容去重，引用 +1）。 */
+  public long storeRaw(byte[] bytes, String ext) throws IOException {
+    String e = ext == null ? "" : ext.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    if (e.isEmpty() || e.length() > 10) e = "bin";
+    return storeFile(bytes, e);
+  }
+
+  /** 引用 +1（云上云从聊天保存文件时使用）。 */
+  public void retain(long fileId) { db.update("UPDATE chat_file SET ref_count=ref_count+1 WHERE id=?", fileId); }
+
+  /** 引用 -1，减到 0 才真正删除文件。 */
+  public void releaseFile(long fileId) { release(fileId); }
+
+  public record FileRef(long fileId, String name, long size) {}
+
+  /** 把聊天里的文件消息（或我的收藏）解析成可保存的文件；鉴权规则与下载完全一致。 */
+  public FileRef resolveFile(SessionUser u, long messageId) {
+    List<Map<String, Object>> r = db.queryForList("SELECT m.id,m.conversation_id,m.content,m.status,m.file_id FROM chat_message m WHERE m.id=? AND m.file_id IS NOT NULL", messageId);
+    if (!r.isEmpty()) {
+      Map<String, Object> m = r.get(0);
+      List<Map<String, Object>> mem = db.queryForList("SELECT first_visible_id FROM chat_member WHERE conversation_id=? AND user_id=? AND left_at IS NULL", m.get("conversation_id"), u.id());
+      if (!mem.isEmpty() && "NORMAL".equals(m.get("status")) && ((Number) m.get("id")).longValue() > ((Number) mem.get(0).get("first_visible_id")).longValue()) {
+        String c = (String) m.get("content");
+        return new FileRef(((Number) m.get("file_id")).longValue(), jsonField(c == null ? "" : c, "name"), parseLong(jsonField(c == null ? "" : c, "size")));
+      }
+    }
+    List<Map<String, Object>> f = db.queryForList("SELECT file_id,snapshot FROM chat_favorite WHERE user_id=? AND message_id=? AND file_id IS NOT NULL", u.id(), messageId);
+    if (!f.isEmpty()) {
+      String c = (String) f.get(0).get("snapshot");
+      return new FileRef(((Number) f.get(0).get("file_id")).longValue(), jsonField(c == null ? "" : c, "name"), parseLong(jsonField(c == null ? "" : c, "size")));
+    }
+    throw new AccessDeniedException("无权保存该文件");
+  }
+
+  private static long parseLong(String v) { try { return Long.parseLong(v); } catch (Exception e) { return 0; } }
+
   /** 下载结果。 */
   public record Download(byte[] data, String name, String mime) {}
 

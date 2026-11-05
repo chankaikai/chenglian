@@ -10,10 +10,11 @@ import FilePreview from '../components/chat/FilePreview.vue'
 import MapDialog from '../components/chat/MapDialog.vue'
 import ForwardDialog from '../components/chat/ForwardDialog.vue'
 import GroupPanel from '../components/chat/GroupPanel.vue'
+import CloudSaveDialog from '../components/chat/CloudSaveDialog.vue'
 import { extOf,fileBadge,previewKind } from '../utils/fileKind'
 
 const auth=useAuth()
-const canSend=computed(()=>auth.hasPermission('chat:send')),canDownload=computed(()=>auth.hasPermission('chat:download')),canFav=computed(()=>auth.hasPermission('chat:favorite'))
+const canSend=computed(()=>auth.hasPermission('chat:send')),canDownload=computed(()=>auth.hasPermission('chat:download')),canFav=computed(()=>auth.hasPermission('chat:favorite')),canCloud=computed(()=>auth.hasPermission('cloud:view'))
 const tab=ref<'msg'|'contacts'|'fav'>('msg')
 const SIDE_MIN=150,SIDE_MAX=420
 function savedWidth(){try{const v=Number(localStorage.getItem('scm_chat_side'));return v>=SIDE_MIN&&v<=SIDE_MAX?v:290}catch{return 290}}
@@ -194,6 +195,13 @@ async function hideMessages(ids:number[]){
 }
 function delOne(m:any){ctx.value=null;hideMessages([m.id])}
 
+// ---- 存到云上云
+const cloudSave=ref<{open:boolean,messageId:number}>({open:false,messageId:0})
+function toCloud(messageId:number){ctx.value=null;cloudSave.value={open:true,messageId}}
+async function doCloudSave(folderId:number|null){
+  try{const d:any=await api('post','/cloud/save-from-chat',{messageId:cloudSave.value.messageId,folderId});cloudSave.value.open=false;ElMessage.success(`已存到云上云：${d.name}`)}catch{}
+}
+
 // ---- 多选、转发
 const selecting=ref(false),selected=ref<Set<number>>(new Set())
 function exitSelect(){selecting.value=false;selected.value=new Set()}
@@ -352,7 +360,7 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
             <span class="form-tip">{{f.type==='FILE'?size(f.fileSize)+' · ':''}}{{favTypes[f.type]||f.type}}</span>
             <span class="form-tip">{{f.source}}</span><span class="form-tip">{{fmtDate(f.createdAt)}}</span>
           </div>
-          <div class="fav-actions"><el-button v-if="f.type!=='TEXT'&&f.type!=='RECORD'" text type="primary" size="small" @click="openFav(f)">{{f.type==='FILE'&&previewKind(f.ext||'')==='none'?'下载':'查看'}}</el-button><el-button v-if="f.type==='FILE'||f.type==='IMAGE'" text type="primary" size="small" @click="downloadFav(f)">下载</el-button><el-button text type="danger" size="small" @click="unfav(f)">取消收藏</el-button></div>
+          <div class="fav-actions"><el-button v-if="f.type!=='TEXT'&&f.type!=='RECORD'" text type="primary" size="small" @click="openFav(f)">{{f.type==='FILE'&&previewKind(f.ext||'')==='none'?'下载':'查看'}}</el-button><el-button v-if="f.type==='FILE'||f.type==='IMAGE'" text type="primary" size="small" @click="downloadFav(f)">下载</el-button><el-button v-if="(f.type==='FILE'||f.type==='IMAGE')&&canCloud" text type="primary" size="small" @click="toCloud(f.messageId)">存云盘</el-button><el-button text type="danger" size="small" @click="unfav(f)">取消收藏</el-button></div>
         </div>
         <div v-if="!favs.length" class="form-tip" style="padding:30px">还没有收藏</div>
       </div>
@@ -366,6 +374,7 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
         <div v-if="canFav&&!ctx.m.favoriteId" class="ctx-item" @click="favorite(ctx.m)"><span>⭐</span>收藏</div>
         <div v-if="canSend&&!readOnly&&!muted" class="ctx-item" @click="quoteMsg(ctx.m)"><span>💬</span>引用</div>
         <div v-if="(ctx.m.type==='FILE'||ctx.m.type==='IMAGE')&&canDownload" class="ctx-item" @click="download(ctx.m)"><span>⬇️</span>下载</div>
+        <div v-if="(ctx.m.type==='FILE'||ctx.m.type==='IMAGE')&&canCloud" class="ctx-item" @click="toCloud(ctx.m.id)"><span>☁️</span>云盘</div>
         <div class="ctx-item" @click="multiSelect(ctx.m)"><span>☑️</span>多选</div>
         <div v-if="ctx.m.canRecall" class="ctx-item" @click="recall(ctx.m)"><span>↩️</span>撤回</div>
         <div class="ctx-item danger" @click="delOne(ctx.m)"><span>🗑️</span>删除</div>
@@ -388,6 +397,7 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
     <FilePreview v-model="pv.open" :message-id="pv.id" :name="pv.name" :can-download="canDownload" @download="download({id:pv.id,fileName:pv.name})"/>
     <MapDialog v-model="pickOpen" mode="pick" @confirm="sendLocation"/>
     <MapDialog v-model="viewOpen" mode="view" :lat="viewLoc.lat" :lng="viewLoc.lng" :name="viewLoc.name" :address="viewLoc.address"/>
+    <CloudSaveDialog v-model="cloudSave.open" title="保存到云上云" confirm-text="保存到此处" @confirm="doCloudSave"/>
     <ForwardDialog v-model="fwd.open" :convs="convs" :count="fwd.ids.length" :merge="fwd.merge" @confirm="doForward"/>
     <GroupPanel v-model="panelOpen" :conv="active" :members="members" :info="info" @changed="panelChanged" @card="openCard" @cleared="afterClear"/>
   </div>

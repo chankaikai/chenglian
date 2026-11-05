@@ -4,7 +4,7 @@ import { http } from '../../api/client'
 import { extOf,MIME_BY_EXT,previewKind } from '../../utils/fileKind'
 
 /** 浏览器端在线预览：图片、视频、音频、PDF、txt、md 直接显示；docx 用 docx-preview，xlsx 用 SheetJS；其余格式只能下载。 */
-const props=defineProps<{modelValue:boolean,messageId:number,name:string,canDownload:boolean}>()
+const props=defineProps<{modelValue:boolean,messageId:number,name:string,canDownload:boolean,url?:string}>()
 const emit=defineEmits<{(e:'update:modelValue',v:boolean):void,(e:'download'):void}>()
 const kind=computed(()=>previewKind(extOf(props.name)))
 const url=ref(''),text=ref(''),loading=ref(false),error=ref(''),docEl=ref<HTMLElement>(),sheets=ref<{name:string,html:string}[]>([]),sheetIdx=ref(0)
@@ -34,7 +34,7 @@ async function load(){
   if(!props.modelValue||kind.value==='none')return
   loading.value=true
   try{
-    const r=await http.get(`/chat/messages/${props.messageId}/file`,{responseType:'blob'})
+    const r=await http.get(props.url||`/chat/messages/${props.messageId}/file`,{responseType:'blob'})
     const ext=extOf(props.name),blob=r.data as Blob
     if(kind.value==='text'||kind.value==='md'){text.value=await blob.text();if(text.value.length>200000)text.value=text.value.slice(0,200000)+'\n…（内容过长，仅显示前 20 万字）'}
     else if(kind.value==='docx'){
@@ -49,11 +49,11 @@ async function load(){
   }catch(e:any){error.value='预览失败：文件可能已损坏或无法在浏览器中解析，可以尝试下载后查看'}
   finally{loading.value=false}
 }
-watch(()=>[props.modelValue,props.messageId],load)
+watch(()=>[props.modelValue,props.messageId,props.url],load)
 onBeforeUnmount(cleanup)
 </script>
 <template>
-  <el-dialog :model-value="modelValue" :title="name" width="min(94vw,980px)" top="5vh" append-to-body destroy-on-close @update:model-value="v=>emit('update:modelValue',v)" @closed="cleanup">
+  <el-dialog :model-value="modelValue" :title="name" width="min(94vw,980px)" top="5vh" append-to-body destroy-on-close @update:model-value="(v:boolean)=>emit('update:modelValue',v)" @closed="cleanup">
     <div v-if="kind==='none'" class="pv-none"><b>该格式暂不支持在线预览</b><span>PowerPoint、旧版 Word（.doc）和旧版 Excel（.xls）需要下载后用本地软件打开。</span></div>
     <div v-else-if="error" class="pv-none"><b>{{error}}</b></div>
     <div v-else v-loading="loading" class="pv-body">

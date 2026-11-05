@@ -19,7 +19,7 @@ public class AuditLogger {
   private static final Map<String, String> MODULES = Map.ofEntries(
       Map.entry("ORDER", "订单管理"), Map.entry("USER", "用户管理"), Map.entry("product", "商品资料"), Map.entry("partner", "合作伙伴"),
       Map.entry("warehouse", "仓库管理"), Map.entry("department", "部门管理"), Map.entry("AUTH", "登录认证"), Map.entry("MASTER_CHANGE", "资料审批"),
-      Map.entry("INVENTORY", "库存管理"), Map.entry("EXPORT", "数据导出"), Map.entry("CHAT", "群组空间"), Map.entry("MAIL", "站内信"), Map.entry("ROLE", "角色管理"), Map.entry("REPORT", "报表中心"),
+      Map.entry("INVENTORY", "库存管理"), Map.entry("EXPORT", "数据导出"), Map.entry("CHAT", "群组空间"), Map.entry("MAIL", "站内信"), Map.entry("CLOUD", "云上云"), Map.entry("ROLE", "角色管理"), Map.entry("REPORT", "报表中心"),
       Map.entry("user", "用户管理"), Map.entry("PERMISSION", "权限管理"), Map.entry("NOTIFICATION", "通知中心"));
   private static final Map<String, String> ACTIONS = Map.ofEntries(
       Map.entry("CREATE", "新增"), Map.entry("UPDATE", "修改"), Map.entry("DELETE", "删除"), Map.entry("APPROVE", "批准"), Map.entry("REJECT", "驳回"),

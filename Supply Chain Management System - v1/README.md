@@ -134,3 +134,10 @@ SCM_IT=1 SPRING_DATASOURCE_URL="jdbc:mysql://127.0.0.1:13306/scm?useUnicode=true
 - 「⋯」面板：成员、群头像、群公告（弹窗 + 横幅）、群备注、我的昵称、置顶、查找聊天记录、清空聊天记录、禁言（管理员/经理只能禁言比自己职级低的成员）。
 - 新增表/列：chat_message_hidden、chat_mute、chat_message.quote_id、chat_member.nickname/remark/pinned/ann_seen_at、chat_conversation.announcement*/avatar_file_id（启动时自动迁移）。
 - 前端新增依赖：leaflet、docx-preview、xlsx（`npm install` 会自动安装）。
+
+## 云上云（cloud-v1）
+- 每个用户一个个人网盘：文件夹、上传、重命名、复制、移动、删除、在线预览/下载；聊天里的文件消息和收藏的文件可以「存到云上云」。
+- 存储：文件内容和聊天文件共用 `SCM_DATA_DIR/chat-files`（按 SHA-256 去重，引用计数），MySQL 只存目录树与文件条目（cloud_folder / cloud_file / cloud_quota）。
+- 容量：默认 20GB（`scm.cloud.default-quota-gb`），只是上限，不预先分配；已用空间随上传增长、随删除回收；管理员可在「空间管理」里为每个用户调整。
+- 停用用户：云空间不可访问；管理员可对已停用用户「释放空间」。系统本身没有删除用户的功能；若在数据库层面删除了用户，其空间会在管理员打开「空间管理」时自动回收。
+- 清空聊天记录时可选同时删除云上云里「来自该聊天」的文件。

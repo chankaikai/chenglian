@@ -27,13 +27,15 @@ async function search(p=1){
   try{const d:any=await api('get',`/chat/conversations/${props.conv.id}/search`,undefined,{keyword:kw.value.trim(),page:p,size:20});results.value=d.items;total.value=d.total;page.value=p}catch{}
 }
 async function clearAll(){
-  try{await ElMessageBox.confirm('清空后，你将看不到这个会话里现有的聊天记录（对方不受影响）。确定清空？','清空聊天记录',{type:'warning',confirmButtonText:'清空'})}catch{return}
-  try{await api('post',`/chat/conversations/${props.conv.id}/clear`,{});ElMessage.success('已清空');emit('cleared');emit('update:modelValue',false)}catch{}
+  let alsoCloud=false
+  try{await ElMessageBox.confirm('清空后，你将看不到这个会话里现有的聊天记录（对方不受影响）。如果你之前把这个聊天里的文件存进了云上云，可以选择一并删除。','清空聊天记录',{type:'warning',distinguishCancelAndClose:true,confirmButtonText:'仅清空聊天记录',cancelButtonText:'同时删除云上云里来自该聊天的文件'})}
+  catch(a:any){if(a==='cancel')alsoCloud=true;else return}
+  try{const d:any=await api('post',`/chat/conversations/${props.conv.id}/clear`,{alsoCloud});ElMessage.success(alsoCloud?`已清空，并删除了云上云里的 ${d.cloudDeleted||0} 个文件`:'已清空');emit('cleared');emit('update:modelValue',false)}catch{}
 }
 function brief(m:any){return m.type==='TEXT'?m.content:m.type==='FILE'?'[文件] '+m.fileName:m.type==='LOCATION'?'[位置] '+m.locationName:''}
 </script>
 <template>
-  <el-drawer :model-value="modelValue" title="聊天信息" size="360px" append-to-body @update:model-value="v=>emit('update:modelValue',v)">
+  <el-drawer :model-value="modelValue" title="聊天信息" size="360px" append-to-body @update:model-value="(v:boolean)=>emit('update:modelValue',v)">
     <template v-if="conv">
       <section v-if="isGroup" class="gp-sec">
         <div class="gp-title">群成员（{{members.length}}）</div>

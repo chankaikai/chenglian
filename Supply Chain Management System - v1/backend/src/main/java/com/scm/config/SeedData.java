@@ -80,6 +80,11 @@ public class SeedData implements CommandLineRunner {
       db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES('MANAGER','mail:send')");
       db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('mail-v1')");
     }
+    Integer cloudMig=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='cloud-v1'",Integer.class);
+    if(cloudMig==null||cloudMig==0){
+      for(String r:new String[]{"MANAGER","OPERATOR"})db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES(?,?)",r,"cloud:view");
+      db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('cloud-v1')");
+    }
     ensureColumn("chat_message","quote_id","BIGINT NULL");
     ensureColumn("chat_member","nickname","VARCHAR(30) NULL");
     ensureColumn("chat_member","remark","VARCHAR(50) NULL");

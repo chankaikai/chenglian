@@ -58,7 +58,7 @@ function confirm(){
 onBeforeUnmount(closed)
 </script>
 <template>
-  <el-dialog :model-value="modelValue" :title="mode==='pick'?'发送位置':(name||'位置')" width="min(94vw,760px)" top="6vh" append-to-body destroy-on-close @update:model-value="v=>emit('update:modelValue',v)" @opened="opened" @closed="closed">
+  <el-dialog :model-value="modelValue" :title="mode==='pick'?'发送位置':(name||'位置')" width="min(94vw,760px)" top="6vh" append-to-body destroy-on-close @update:model-value="(v:boolean)=>emit('update:modelValue',v)" @opened="opened" @closed="closed">
     <div v-if="mode==='pick'" class="map-bar">
       <el-input v-model="keyword" clearable placeholder="搜索地点或地址" style="flex:1" @keyup.enter="search"/><el-button :loading="searching" @click="search">搜索</el-button><el-button @click="locate">我的位置</el-button>
     </div>

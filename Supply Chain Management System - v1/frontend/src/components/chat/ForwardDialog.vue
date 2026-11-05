@@ -28,7 +28,7 @@ function on(kind:string,id:number){return picked.value.has(key(kind,id))}
 function ok(){if(!picked.value.size){ElMessage.warning('请选择转发对象');return}emit('confirm',Array.from(picked.value.values()).map(({name,...rest}:any)=>rest))}
 </script>
 <template>
-  <el-dialog :model-value="modelValue" :title="merge?`合并转发（${count} 条）`:`转发（${count} 条）`" width="460px" append-to-body @update:model-value="v=>emit('update:modelValue',v)">
+  <el-dialog :model-value="modelValue" :title="merge?`合并转发（${count} 条）`:`转发（${count} 条）`" width="460px" append-to-body @update:model-value="(v:boolean)=>emit('update:modelValue',v)">
     <el-radio-group v-model="tab" size="small" style="margin-bottom:10px"><el-radio-button value="recent">最近</el-radio-button><el-radio-button value="group">群组</el-radio-button><el-radio-button value="contact">联系人</el-radio-button></el-radio-group>
     <el-input v-model="keyword" clearable placeholder="搜索" style="margin-bottom:10px"/>
     <div class="fw-list">
