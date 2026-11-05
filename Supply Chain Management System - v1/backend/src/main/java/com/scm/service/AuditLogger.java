@@ -29,7 +29,7 @@ public class AuditLogger {
       Map.entry("LOGIN_SUCCESS", "登录成功"), Map.entry("LOGIN_LOCKED", "登录锁定"), Map.entry("LOGIN_UNLOCKED", "登录解锁"), Map.entry("EXPORT", "导出"),
       Map.entry("MEMBER_ADD", "增加人员"), Map.entry("MEMBER_EDIT", "编辑人员"), Map.entry("MEMBER_MOVE", "调动人员"), Map.entry("MEMBER_REMOVE", "移出人员"),
       Map.entry("LEADER_CHANGE", "更换负责人"), Map.entry("PUBLIC_ID_CHANGE", "修改个人ID"), Map.entry("VIEW_PHONE", "查看完整手机号"),
-      Map.entry("DOWNLOAD", "下载文件"), Map.entry("MAIL_SEND", "发送站内信"), Map.entry("IMPORT", "批量导入"), Map.entry("ASSIGN_ROLE_PERMISSION", "配置角色权限"), Map.entry("MAIL_REPLY", "回复站内信"), Map.entry("BATCH_APPROVE", "批量批准"), Map.entry("MASTER_DATA_CREATE", "新增资料"),
+      Map.entry("DOWNLOAD", "下载文件"), Map.entry("MAIL_SEND", "发送站内信"), Map.entry("IMPORT", "批量导入"), Map.entry("UNLOCK", "解除锁屏"), Map.entry("ASSIGN_ROLE_PERMISSION", "配置角色权限"), Map.entry("MAIL_REPLY", "回复站内信"), Map.entry("BATCH_APPROVE", "批量批准"), Map.entry("MASTER_DATA_CREATE", "新增资料"),
       Map.entry("MASTER_DATA_UPDATE", "修改资料"), Map.entry("MASTER_DATA_DELETE", "删除资料"), Map.entry("SUBMIT_CHANGE", "提交资料变更"));
   private static final Map<String, String> ROLES = Map.of("ADMIN", "管理员", "MANAGER", "经理", "OPERATOR", "业务员");
 

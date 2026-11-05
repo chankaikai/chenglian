@@ -138,7 +138,9 @@ public class ChatService {
     List<Map<String, Object>> rows = db.queryForList(
         "SELECT c.id,c.conv_type,c.dept_id,c.direct_key,c.last_message_id,c.last_message_at,m.first_visible_id,m.last_read_id,d.name dept_name,d.status dept_status FROM chat_member m JOIN chat_conversation c ON c.id=m.conversation_id LEFT JOIN department d ON d.id=c.dept_id WHERE m.user_id=? AND m.left_at IS NULL AND (c.conv_type='DIRECT' OR d.id IS NOT NULL) ORDER BY COALESCE(c.last_message_at,m.joined_at) DESC LIMIT 100", u.id());
     Map<Long, Integer> unread = unreadMap(u.id());
-    Set<Long> mine = visibleUserIds(u);
+    boolean anyDirect = false;
+    for (Map<String, Object> r : rows) if ("DIRECT".equals(r.get("conv_type"))) { anyDirect = true; break; }
+    Set<Long> mine = anyDirect ? visibleUserIds(u) : Set.of();
     List<Map<String, Object>> out = new ArrayList<>();
     for (Map<String, Object> r : rows) {
       long id = ((Number) r.get("id")).longValue();
@@ -224,7 +226,20 @@ public class ChatService {
     return ids;
   }
 
+  private final java.util.concurrent.ConcurrentHashMap<String, Object[]> contactCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** 私聊是否还有共同可见范围；每 3 秒轮询都会问，所以缓存 30 秒。 */
   boolean canContact(long a, long b) {
+    String key = Math.min(a, b) + "_" + Math.max(a, b);
+    Object[] e = contactCache.get(key); long now = System.currentTimeMillis();
+    if (e != null && now - (Long) e[0] < 30000) return (Boolean) e[1];
+    boolean v = computeCanContact(a, b);
+    if (contactCache.size() > 5000) contactCache.clear();
+    contactCache.put(key, new Object[] { now, v });
+    return v;
+  }
+
+  private boolean computeCanContact(long a, long b) {
     String ra = role(a), rb = role(b);
     if (ra == null || rb == null) return false;
     return visibleUserIds(a, ra).contains(b) || visibleUserIds(b, rb).contains(a);

@@ -61,6 +61,7 @@ public class ApiController {
     String token=Jwts.builder().subject(String.valueOf(result.get("userId"))).claim("tv",result.get("tokenVersion")).claim("sid",sid).issuedAt(new Date()).expiration(new Date(System.currentTimeMillis()+hours*3600000)).signWith(Keys.hmacShaKeyFor(key)).compact();
     return ok(Map.of("token",token,"user",result.get("user")));
   }
+  @PostMapping("/auth/unlock") public Map<String,Object> unlock(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(svc.unlock(u,b.get("password")==null?"":String.valueOf(b.get("password")))); }
   @GetMapping("/auth/me") public Map<String,Object> me(@AuthenticationPrincipal SessionUser u) { return ok(svc.me(u)); }
   @PostMapping("/auth/change-password") public Map<String,Object> changePassword(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object> b) { return ok(svc.changePassword(u,b)); }
   @GetMapping("/profile") public Map<String,Object> profile(@AuthenticationPrincipal SessionUser u) { return ok(svc.profile(u.id())); }

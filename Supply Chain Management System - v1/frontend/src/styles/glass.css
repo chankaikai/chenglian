@@ -368,3 +368,16 @@ body:before{
 /* 菜单区域自己滚动，底部“数据实时同步”始终固定在最下面，不会被展开的二级菜单盖住 */
 .sidebar .side-menu{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 .sidebar .sidebar-bottom{flex:none;position:relative;background:transparent}
+
+/* 锁屏遮罩 */
+.lock-screen{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;background:rgba(238,243,255,.92);backdrop-filter:blur(14px)}
+.lock-card{width:min(380px,90vw);padding:30px 28px;border-radius:22px;background:#fff;box-shadow:0 24px 70px rgba(62,81,154,.22);text-align:center}
+.lock-card h3{margin:10px 0 6px;font-size:20px}.lock-card p{margin:0 0 16px;color:#77829e;font-size:12px;line-height:1.7}
+
+/* 折叠状态下悬浮出来的二级菜单 */
+.el-menu--popup-container .el-menu--popup,.side-popper .el-menu--popup,.el-popper.side-popper{border-radius:16px!important;padding:8px!important;min-width:176px!important;border:1px solid rgba(124,145,194,.18)!important;background:rgba(255,255,255,.98)!important;box-shadow:0 18px 46px rgba(62,81,154,.18)!important}
+.side-popper .el-menu{background:transparent!important;border:none!important}
+.side-popper .el-menu-item{height:40px!important;line-height:40px;margin:2px 0;border-radius:10px;padding:0 14px!important;font-size:13px;color:#56627f}
+.side-popper .el-menu-item:hover{background:rgba(99,119,255,.09)!important;color:#536dfe}
+.side-popper .el-menu-item.is-active{background:linear-gradient(100deg,rgba(100,123,255,.16),rgba(145,122,248,.07))!important;color:#536dfe;font-weight:700}
+.side-popper .nav-entry{display:flex;align-items:center;gap:8px;width:100%}.side-popper .nav-count{margin-left:auto}

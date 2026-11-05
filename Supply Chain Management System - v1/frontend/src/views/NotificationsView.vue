@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted,ref } from 'vue'
+import { onBeforeUnmount,onMounted,ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { useAuth } from '../stores/auth'
@@ -14,7 +14,8 @@ async function readAll(){await api('post','/notifications/read-all');rows.value.
 async function clearOne(row:any){try{await ElMessageBox.confirm('确认清除这条通知？','清除通知',{type:'warning'});await api('delete',`/notifications/${row.id}`);rows.value=rows.value.filter(x=>x.id!==row.id);if(!row.is_read)unread.value=Math.max(0,unread.value-1);emit('refresh-notifications')}catch{}}
 async function clearAll(){try{await ElMessageBox.confirm('确认清除全部通知？此操作不可恢复。','清除通知',{type:'warning'});await api('delete','/notifications');rows.value=[];unread.value=0;emit('refresh-notifications');ElMessage.success('通知已清除')}catch{}}
 async function openNotification(row:any){if(!row.is_read&&auth.hasPermission('notification:read'))await read(row);if(row.type==='APPROVAL'){router.push('/approvals');return}if(row.type==='MASTER_CHANGE'){router.push('/change-requests');return}if(row.ref_id){try{const order:any=await api('get',`/orders/${row.ref_id}`);router.push(order.order_type==='PURCHASE'?'/purchase':'/sales');return}catch{}}router.push('/notifications')}
-onMounted(load)
+function onBadges(e:Event){const d=(e as CustomEvent).detail;if(d.prev&&d.notifications>d.prev.notifications)load()}
+onMounted(()=>{load();window.addEventListener('scm-badges',onBadges)});onBeforeUnmount(()=>window.removeEventListener('scm-badges',onBadges))
 </script>
 <template>
   <div class="page">

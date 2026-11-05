@@ -33,9 +33,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         io.jsonwebtoken.Claims claims = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(key)).build().parseSignedClaims(header.substring(7)).getPayload();
         long id = Long.parseLong(claims.getSubject());
         Number tv = claims.get("tv", Number.class);
-        SessionUser user = service.activeUser(id);
-        if (user != null && (tv == null ? 0 : tv.intValue()) == service.tokenVersion(id)) {
-          String sid = claims.get("sid", String.class), current = service.sessionId(id);
+        ScmService.AuthInfo info = service.authInfo(id);
+        SessionUser user = info == null ? null : info.user();
+        if (user != null && (tv == null ? 0 : tv.intValue()) == info.tv()) {
+          String sid = claims.get("sid", String.class), current = info.sid();
           if (current != null && !current.equals(sid)) {
             SecurityContextHolder.clearContext();
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

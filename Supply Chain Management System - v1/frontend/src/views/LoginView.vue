@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted,ref } from 'vue'
+import { useRoute,useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
 import { ElMessage } from 'element-plus'
 import { Lock,User,ArrowRight,Connection,ShoppingCart,Box,Van } from '@element-plus/icons-vue'
-const router=useRouter(),auth=useAuth(),loading=ref(false),username=ref(''),password=ref('')
+const route=useRoute(),router=useRouter(),auth=useAuth(),loading=ref(false),username=ref(''),password=ref('')
 const scene=ref<HTMLElement>()
 const demos=[{name:'管理员',user:'admin',pass:'Admin@123',tag:'全域管理',tone:'violet'},{name:'运营经理',user:'manager',pass:'Manager@123',tag:'审核决策',tone:'blue'},{name:'业务专员',user:'operator',pass:'Operator@123',tag:'业务执行',tone:'cyan'}]
+onMounted(()=>{if(route.query.locked)ElMessage.warning({message:'系统处于锁定状态时页面被刷新，为了保护账号安全，请重新登录',duration:6000})})
 function fill(d:any){username.value=d.user;password.value=d.pass}
 function moveScene(event:PointerEvent){if(!scene.value||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const rect=scene.value.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width-.5,y=(event.clientY-rect.top)/rect.height-.5;scene.value.style.setProperty('--parallax-near-x',`${(x*7).toFixed(1)}px`);scene.value.style.setProperty('--parallax-near-y',`${(y*5).toFixed(1)}px`);scene.value.style.setProperty('--parallax-far-x',`${(x*-4).toFixed(1)}px`);scene.value.style.setProperty('--parallax-far-y',`${(y*-3).toFixed(1)}px`)}
 function resetScene(){if(!scene.value)return;scene.value.style.setProperty('--parallax-near-x','0px');scene.value.style.setProperty('--parallax-near-y','0px');scene.value.style.setProperty('--parallax-far-x','0px');scene.value.style.setProperty('--parallax-far-y','0px')}

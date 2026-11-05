@@ -12,16 +12,38 @@ public class PermissionService {
   private final JdbcTemplate db;
   public PermissionService(JdbcTemplate db) { this.db = db; }
 
+  // 权限每个请求都要查，这里做 3 秒的内存缓存；管理员改权限时会立即清空缓存。
+  private final java.util.concurrent.ConcurrentHashMap<Long, Object[]> cache = new java.util.concurrent.ConcurrentHashMap<>();
+  private volatile Object[] adminCache;
+  public void invalidate() { cache.clear(); adminCache = null; }
+  @SuppressWarnings("unchecked")
+  private Set<String> adminSet() {
+    Object[] e = adminCache; long now = System.currentTimeMillis();
+    if (e != null && now - (Long) e[0] < 10000) return (Set<String>) e[1];
+    Set<String> v = new LinkedHashSet<>(db.queryForList("SELECT permission_code FROM permission ORDER BY permission_code", String.class));
+    adminCache = new Object[] { now, v };
+    return v;
+  }
+
   public boolean has(Authentication authentication, String permission) {
     if (authentication == null || !(authentication.getPrincipal() instanceof SessionUser user)) return false;
     return has(user, permission);
   }
   public boolean has(SessionUser user, String permission) {
-    if ("ADMIN".equals(user.role())) return db.queryForList("SELECT permission_code FROM permission",String.class).contains(permission);
+    if ("ADMIN".equals(user.role())) return adminSet().contains(permission);
     return permissions(user.id(), user.role()).contains(permission);
   }
+  @SuppressWarnings("unchecked")
   public Set<String> permissions(long userId, String role) {
-    if ("ADMIN".equals(role)) return new LinkedHashSet<>(db.queryForList("SELECT permission_code FROM permission ORDER BY permission_code",String.class));
+    if ("ADMIN".equals(role)) return new LinkedHashSet<>(adminSet());
+    Object[] e = cache.get(userId); long now = System.currentTimeMillis();
+    if (e != null && now - (Long) e[0] < 3000 && role.equals(e[1])) return new LinkedHashSet<>((Set<String>) e[2]);
+    Set<String> v = loadPermissions(userId, role);
+    if (cache.size() > 5000) cache.clear();
+    cache.put(userId, new Object[] { now, role, v });
+    return new LinkedHashSet<>(v);
+  }
+  private Set<String> loadPermissions(long userId, String role) {
     Integer override = db.queryForObject("SELECT COALESCE((SELECT override_enabled FROM user_permission_config WHERE user_id=?),0)", Integer.class, userId);
     String sql = override != null && override == 1
         ? "SELECT permission_code FROM user_permission WHERE user_id=? ORDER BY permission_code"
@@ -50,11 +72,13 @@ public class PermissionService {
   }
   public void replaceUserPermissions(long userId, Collection<String> permissions) {
     validate(permissions);
+    invalidate();
     db.update("INSERT INTO user_permission_config(user_id,override_enabled) VALUES(?,1) ON DUPLICATE KEY UPDATE override_enabled=1",userId);
     db.update("DELETE FROM user_permission WHERE user_id=?",userId);
     for (String permission : permissions) db.update("INSERT INTO user_permission(user_id,permission_code) VALUES(?,?)",userId,permission);
   }
   public void resetUserPermissions(long userId) {
+    invalidate();
     db.update("DELETE FROM user_permission WHERE user_id=?",userId);
     db.update("INSERT INTO user_permission_config(user_id,override_enabled) VALUES(?,0) ON DUPLICATE KEY UPDATE override_enabled=0",userId);
   }
@@ -62,6 +86,7 @@ public class PermissionService {
     Integer known = db.queryForObject("SELECT COUNT(*) FROM sys_role WHERE code=?", Integer.class, role);
     if (known == null || known == 0) throw new IllegalArgumentException("用户角色无效");
     validate(permissions);
+    invalidate();
     db.update("DELETE FROM role_permission WHERE role=?",role);
     for (String permission : permissions) db.update("INSERT INTO role_permission(role,permission_code) VALUES(?,?)",role,permission);
   }

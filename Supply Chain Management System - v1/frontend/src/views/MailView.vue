@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed,onMounted,ref } from 'vue'
+import { computed,onBeforeUnmount,onMounted,ref } from 'vue'
 import { api,http } from '../api/client'
 import { useAuth } from '../stores/auth'
 import { ElMessage } from 'element-plus'
@@ -65,7 +65,8 @@ async function sendReply(){
 async function download(a:any){
   try{const r=await http.get(`/mail/attachments/${a.id}`,{responseType:'blob'});const u=URL.createObjectURL(r.data as Blob);const l=document.createElement('a');l.href=u;l.download=a.name;l.click();URL.revokeObjectURL(u)}catch{}
 }
-onMounted(load)
+function onBadges(e:Event){const d=(e as CustomEvent).detail;if(d.prev&&d.mail>d.prev.mail&&tab.value==='inbox'&&page.value===1&&!detailOpen.value&&!composeOpen.value)load()}
+onMounted(()=>{load();window.addEventListener('scm-badges',onBadges)});onBeforeUnmount(()=>window.removeEventListener('scm-badges',onBadges))
 </script>
 <template>
   <div class="page">

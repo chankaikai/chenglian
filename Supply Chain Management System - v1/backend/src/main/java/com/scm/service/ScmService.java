@@ -30,8 +30,30 @@ public class ScmService {
     List<SessionUser> r=db.query("SELECT id,username,real_name,role,must_change_password FROM sys_user WHERE id=? AND status=1",(rs,n)->new SessionUser(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getInt(5)==1),id);
     return r.isEmpty()?null:r.get(0);
   }
+  /** 每次请求鉴权用的快照（账号状态、令牌版本、会话号），缓存 2 秒，避免每个请求连查三次库。 */
+  public record AuthInfo(SessionUser user,int tv,String sid){}
+  private final java.util.concurrent.ConcurrentHashMap<Long,Object[]> authCache=new java.util.concurrent.ConcurrentHashMap<>();
+  public AuthInfo authInfo(long id){
+    Object[] e=authCache.get(id);long now=System.currentTimeMillis();
+    if(e!=null&&now-(Long)e[0]<2000)return (AuthInfo)e[1];
+    List<AuthInfo> r=db.query("SELECT id,username,real_name,role,must_change_password,token_version,session_id FROM sys_user WHERE id=? AND status=1",(rs,n)->new AuthInfo(new SessionUser(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getInt(5)==1),rs.getInt(6),rs.getString(7)),id);
+    AuthInfo v=r.isEmpty()?null:r.get(0);
+    if(authCache.size()>5000)authCache.clear();
+    authCache.put(id,new Object[]{now,v});
+    return v;
+  }
+  /** 锁屏后输入密码解锁：和登录一样有失败次数限制（5 次锁 15 分钟）。 */
+  public Map<String,Object> unlock(SessionUser actor,String password){
+    String key="unlock:"+actor.username().toLowerCase(),ip=com.scm.security.ClientIp.resolve();
+    loginGuardCheck(key,ip);
+    String hash=db.queryForObject("SELECT password FROM sys_user WHERE id=?",String.class,actor.id());
+    if(password==null||!passwords.matches(password,hash)){loginGuardFail(key,ip,actor.id(),actor.username());throw new IllegalArgumentException("密码不正确");}
+    db.update("DELETE FROM login_attempt WHERE username_key=?",key);
+    rawAudit(actor.id(),"UNLOCK","AUTH",actor.id(),"用户「"+actor.username()+"」输入密码解除了锁屏");
+    return Map.of("ok",true);
+  }
   public String sessionId(long id){List<String> r=db.queryForList("SELECT session_id FROM sys_user WHERE id=?",String.class,id);return r.isEmpty()?null:r.get(0);}
-  public void setSession(long id,String sid){db.update("UPDATE sys_user SET session_id=? WHERE id=?",sid,id);}
+  public void setSession(long id,String sid){db.update("UPDATE sys_user SET session_id=? WHERE id=?",sid,id);authCache.remove(id);}
   public int tokenVersion(long id){List<Integer> r=db.queryForList("SELECT token_version FROM sys_user WHERE id=?",Integer.class,id);return r.isEmpty()||r.get(0)==null?0:r.get(0);}
   private static final int LOGIN_MAX_FAILS=5,LOGIN_LOCK_MINUTES=15;
   /** 锁定期间即使密码正确也拒绝；锁定到期后清零并写解锁日志。 */

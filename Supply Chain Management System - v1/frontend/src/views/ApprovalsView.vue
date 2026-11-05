@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed,onMounted,ref,watch } from 'vue'
+import { computed,onBeforeUnmount,onMounted,ref,watch } from 'vue'
 import { api } from '../api/client'
 import { useSelection } from '../composables/useSelection'
 import BatchResultDialog from '../components/BatchResultDialog.vue'
@@ -16,7 +16,9 @@ async function batchApprove(){const ids=sel.ids;if(!ids.length){ElMessage.warnin
 async function load(){loading.value=true;try{const params={keyword:keyword.value||undefined,from:dateRange.value[0],to:dateRange.value[1]};rows.value=await api<any[]>('get',viewMode.value==='history'?'/approvals/history':'/approvals',undefined,params)}finally{loading.value=false}}
 async function inspect(row:any){detail.value=await api('get','/approvals/'+row.id);detailOpen.value=true}
 async function action(row:any,approve:boolean){try{let comment='';if(!approve){const result=await ElMessageBox.prompt('请填写驳回原因','驳回订单',{inputType:'textarea',inputPlaceholder:'例如：交期或预算需调整',inputValidator:value=>!!String(value||'').trim()||'请填写驳回原因',confirmButtonText:'确认驳回',cancelButtonText:'取消',type:'warning'});comment=result.value}else{const result=await ElMessageBox.prompt('可填写审批意见。销售审批会同时检查可用库存。','批准订单',{inputType:'textarea',inputPlaceholder:'审批意见（选填）',confirmButtonText:'确认批准',cancelButtonText:'取消',type:'success'});comment=result.value||''}await api('post','/approvals/'+row.id+'/'+(approve?'approve':'reject'),{comment});ElMessage.success(approve?'订单已批准':'订单已驳回');window.dispatchEvent(new Event('scm-approval-refresh'));await load()}catch{}}
-watch([viewMode,keyword,dateRange],load);onMounted(load)
+watch([viewMode,keyword,dateRange],load)
+function onBadges(e:Event){const d=(e as CustomEvent).detail;if(d.prev&&d.approvals>d.prev.approvals)load()}
+onMounted(()=>{load();window.addEventListener('scm-badges',onBadges)});onBeforeUnmount(()=>window.removeEventListener('scm-badges',onBadges))
 </script>
 <template>
   <div class="page">

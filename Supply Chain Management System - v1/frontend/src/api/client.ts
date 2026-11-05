@@ -16,6 +16,7 @@ http.interceptors.response.use(r => r, e => {
     return Promise.reject(e)
   }
   if (kicking) return Promise.reject(e)
+  if (e.config?.headers?.['X-Silent'] && e.response?.status !== 401) return Promise.reject(e)
   ElMessage.error(message)
   if (e.response?.status === 401 && !location.pathname.includes('/login')) { localStorage.removeItem('scm_token'); location.href = '/login' }
   return Promise.reject(e)
