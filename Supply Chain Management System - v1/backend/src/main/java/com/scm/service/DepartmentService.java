@@ -114,7 +114,6 @@ public class DepartmentService {
     throw new IllegalArgumentException("负责人必须是启用的经理；只有系统里仅有一名经理时，管理员才可以暂代");
   }
 
-  @Transactional
   public static final String DEFAULT_CODE = "DEFAULT";
   public long defaultDeptId() { return db.queryForObject("SELECT id FROM department WHERE code=?", Long.class, DEFAULT_CODE); }
   private boolean isDefault(Map<String, Object> d) { return DEFAULT_CODE.equals(d.get("code")); }
@@ -126,6 +125,7 @@ public class DepartmentService {
   }
 
   /** 新用户入部门：不选时管理员创建的用户进入默认部门，经理必须选自己负责的部门。与创建用户在同一事务内。 */
+  @Transactional
   public void assignOnCreate(SessionUser actor, long userId, Object raw) {
     List<Long> ids = new ArrayList<>();
     if (raw instanceof Collection<?> c) for (Object o : c) { if (o != null && !String.valueOf(o).isBlank()) ids.add(Long.valueOf(String.valueOf(o))); }
