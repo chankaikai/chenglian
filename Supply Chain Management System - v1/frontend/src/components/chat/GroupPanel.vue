@@ -3,6 +3,7 @@ import { computed,ref,watch } from 'vue'
 import { api,http } from '../../api/client'
 import { ElMessage,ElMessageBox } from 'element-plus'
 import BlobAvatar from './BlobAvatar.vue'
+import { Mute,Microphone } from '@element-plus/icons-vue'
 
 /** 「⋯」更多选项：成员、群公告、头像、备注、昵称、置顶、查找记录、清空记录、禁言。 */
 const props=defineProps<{modelValue:boolean,conv:any,members:any[],info:any}>()
@@ -40,14 +41,14 @@ function brief(m:any){return m.type==='TEXT'?m.content:m.type==='FILE'?'[文件]
       <section v-if="isGroup" class="gp-sec">
         <div class="gp-title">群成员（{{members.length}}）</div>
         <div class="gp-members">
-          <div v-for="m in members" :key="m.id" class="gp-member">
-            <div @click="emit('card',m.id)" style="cursor:pointer;text-align:center"><el-avatar :size="42" class="avatar-gradient">{{String(m.nickname||m.name||'?').slice(0,1)}}</el-avatar><div class="gp-name">{{m.nickname||m.name}}</div></div>
-            <el-tag v-if="m.leader" size="small" type="warning">负责人</el-tag><el-tag v-if="m.muted" size="small" type="danger">禁言中</el-tag>
-            <a v-if="m.canMute" class="gp-link" @click="mute(m)">{{m.muted?'解除禁言':'禁言'}}</a>
+          <div v-for="m in members" :key="m.id" class="gp-member" :class="{muted:m.muted}">
+            <div @click="emit('card',m.id)" style="cursor:pointer;text-align:center"><el-avatar :size="46" class="avatar-gradient">{{String(m.nickname||m.name||'?').slice(0,1)}}</el-avatar><div class="gp-name">{{m.nickname||m.name}}</div></div>
+            <div class="gp-tags"><el-tag v-if="m.leader" size="small" type="warning" effect="light" round>负责人</el-tag><el-tag v-if="m.muted" size="small" type="danger" effect="dark" round>禁言中</el-tag></div>
+            <el-button v-if="m.canMute" class="gp-mute-btn" :type="m.muted?'success':'danger'" :plain="!m.muted" round size="small" :icon="m.muted?Microphone:Mute" @click="mute(m)">{{m.muted?'解除禁言':'禁言'}}</el-button>
           </div>
         </div>
       </section>
-      <section v-else class="gp-sec"><div class="gp-title">私聊对象</div><div class="gp-member" style="display:inline-block"><div @click="emit('card',conv.otherId)" style="cursor:pointer;text-align:center"><el-avatar :size="42" class="avatar-gradient">{{String(conv.name||'?').slice(0,1)}}</el-avatar><div class="gp-name">{{conv.name}}</div></div></div></section>
+      <section v-else class="gp-sec"><div class="gp-title">私聊对象</div><div class="gp-member" style="display:inline-flex;min-width:120px"><div @click="emit('card',conv.otherId)" style="cursor:pointer;text-align:center"><el-avatar :size="42" class="avatar-gradient">{{String(conv.name||'?').slice(0,1)}}</el-avatar><div class="gp-name">{{conv.name}}</div></div></div></section>
 
       <section v-if="isGroup" class="gp-sec">
         <div class="gp-row"><span class="gp-title" style="margin:0">群头像</span><span style="display:flex;align-items:center;gap:10px"><BlobAvatar :url="conv.avatarFileId?`/chat/conversations/${conv.id}/avatar`:''" :size="36" :text="String(conv.name||'?').slice(0,1)" :version="avatarVer+'-'+conv.avatarFileId"/><el-button v-if="info?.canManage" size="small" @click="fileEl?.click()">更换</el-button></span></div>
@@ -78,7 +79,7 @@ function brief(m:any){return m.type==='TEXT'?m.content:m.type==='FILE'?'[文件]
 </template>
 <style>
 .gp-sec{padding:14px 0;border-bottom:1px solid rgba(124,145,194,.16)}.gp-title{font-size:13px;font-weight:700;margin-bottom:10px;display:block}
-.gp-members{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 6px}.gp-member{display:flex;flex-direction:column;align-items:center;gap:3px}.gp-name{font-size:12px;margin-top:3px;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gp-members{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.gp-member{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:14px;background:rgba(244,246,255,.8);border:1px solid rgba(124,145,194,.16)}.gp-member.muted{background:#fff3f3;border-color:#f3c3c3}.gp-tags{display:flex;gap:4px;min-height:20px}.gp-mute-btn{padding:5px 14px!important;font-weight:600}.gp-name{font-size:12px;margin-top:3px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gp-link{font-size:11px;color:#dd6870;cursor:pointer}.gp-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.gp-field{display:grid;gap:6px;margin-bottom:12px;font-size:13px}
 .gp-ann{margin-top:8px;white-space:pre-wrap;font-size:13px;line-height:1.7;color:#3b4763}.gp-results{max-height:360px;overflow:auto;margin-top:12px}.gp-result{padding:8px 4px;border-bottom:1px solid #eef1f8;font-size:13px;word-break:break-all}
 </style>

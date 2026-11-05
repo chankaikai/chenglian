@@ -3,7 +3,7 @@ import { computed,nextTick,onBeforeUnmount,onMounted,ref,watch } from 'vue'
 import { api,http } from '../api/client'
 import { useAuth } from '../stores/auth'
 import { ElMessage,ElMessageBox } from 'element-plus'
-import { Search,Paperclip,Star,StarFilled,MoreFilled,Location,Picture,Close } from '@element-plus/icons-vue'
+import { Search,Paperclip,Star,StarFilled,MoreFilled,Setting,Bell,Location,Picture,Close } from '@element-plus/icons-vue'
 import ChatImage from '../components/ChatImage.vue'
 import BlobAvatar from '../components/chat/BlobAvatar.vue'
 import FilePreview from '../components/chat/FilePreview.vue'
@@ -270,7 +270,9 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
       <section class="chat-main">
         <template v-if="active">
           <header class="chat-head"><b>{{displayName(active)}}</b><span v-if="active.type==='GROUP'" class="form-tip">（{{active.memberCount}} 人）</span><span style="flex:1"></span>
-            <el-button text :icon="MoreFilled" title="更多选项" @click="panelOpen=true"/></header>
+            <el-button v-if="active.type==='GROUP'&&info?.announcement" class="chat-pill" round size="small" :icon="Bell" @click="annPopup=true">群公告</el-button>
+            <el-button class="chat-pill primary" round size="small" :icon="Setting" @click="panelOpen=true">聊天信息</el-button>
+            </header>
           <div v-if="showBanner" class="chat-ann" @click="annPopup=true"><span>📢 {{info.announcement}}</span><el-icon @click.stop="closeBanner"><Close/></el-icon></div>
           <div v-if="readOnly" class="chat-readonly">该会话当前是只读状态，可以查看历史消息，不能发送。</div>
           <div ref="listEl" class="chat-list" @scroll="atBottom()&&(newCount=0)">
@@ -413,6 +415,7 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
 .chat-conv-last{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-main{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;position:relative;overflow:hidden}
 .chat-head,.chat-readonly{flex:none}.chat-head{padding:8px 12px 8px 18px;border-bottom:1px solid rgba(124,145,194,.16);display:flex;align-items:center;gap:6px}
+.chat-pill{border:1px solid rgba(83,109,254,.35)!important;background:rgba(255,255,255,.85)!important;color:#536dfe!important;font-weight:600;padding:6px 14px!important;box-shadow:0 2px 8px rgba(83,109,254,.12)}.chat-pill:hover{background:#eef1ff!important}.chat-pill.primary{background:linear-gradient(100deg,#6b7cff,#8f6bf5)!important;color:#fff!important;border-color:transparent!important}.chat-pill.primary:hover{filter:brightness(1.06)}
 .chat-ann{flex:none;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 18px;background:#fff8e6;color:#8a5a12;font-size:12px;cursor:pointer}.chat-ann span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-readonly{padding:8px 18px;background:#fff4df;color:#a8691a;font-size:12px}
 .chat-list{flex:1 1 0;min-height:60px;overflow:auto;padding:14px 18px}
