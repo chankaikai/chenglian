@@ -126,3 +126,11 @@ SCM_IT=1 SPRING_DATASOURCE_URL="jdbc:mysql://127.0.0.1:13306/scm?useUnicode=true
 - 单点登录：同一账号只保留最后一次登录，旧会话下一次请求会收到「账号在其他地方登录」提示并回到登录页。演示账号被多人同时使用时会互相挤下线。
 - 个人资料：右上角「修改个人信息」显示完整字段，工号、证件号、职位、部门、角色为只读，由经理或管理员在用户管理、部门管理中修改。
 - 本批代码同样未在开发环境编译运行，请构建后验证。
+
+## 群组空间增强（chat-v2）
+- 文件：新增 md、mp4、webm、mp3、wav、m4a、ogg；浏览器端在线预览（图片/视频/音频/PDF/txt/md 直接显示，docx 用 docx-preview，xlsx 用 SheetJS）；ppt、pptx、doc、xls 只能下载。
+- 消息菜单（右键或长按）：复制、转发（逐条/多选合并）、收藏、引用、下载、多选、撤回、删除（只对自己生效，写入 chat_message_hidden）。
+- 位置：Leaflet + OpenStreetMap（底图与 Nominatim 搜索需要浏览器能访问 openstreetmap.org）。
+- 「⋯」面板：成员、群头像、群公告（弹窗 + 横幅）、群备注、我的昵称、置顶、查找聊天记录、清空聊天记录、禁言（管理员/经理只能禁言比自己职级低的成员）。
+- 新增表/列：chat_message_hidden、chat_mute、chat_message.quote_id、chat_member.nickname/remark/pinned/ann_seen_at、chat_conversation.announcement*/avatar_file_id（启动时自动迁移）。
+- 前端新增依赖：leaflet、docx-preview、xlsx（`npm install` 会自动安装）。

@@ -35,7 +35,10 @@ public class ChatService {
   static final int TEXT_MAX = 2000, RECALL_SECONDS = 120, PAGE = 30;
   static final long IMAGE_MAX = 10L * 1024 * 1024, FILE_MAX = 30L * 1024 * 1024;
   static final Set<String> IMAGE_EXT = Set.of("jpg", "jpeg", "png", "webp", "gif");
-  static final Set<String> FILE_EXT = Set.of("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "zip");
+  static final Set<String> FILE_EXT = Set.of("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "zip", "mp4", "webm", "mp3", "wav", "m4a", "ogg");
+  private static final String MSG_COLS = "m.id,m.sender_id,m.msg_type,m.content,m.file_id,m.status,m.quote_id,m.created_at,TIMESTAMPDIFF(SECOND,m.created_at,NOW()) age,COALESCE(NULLIF(cm.nickname,''),us.real_name) sender_name";
+  private static final String MSG_FROM = " FROM chat_message m LEFT JOIN sys_user us ON us.id=m.sender_id LEFT JOIN chat_member cm ON cm.conversation_id=m.conversation_id AND cm.user_id=m.sender_id ";
+  private static final String NOT_HIDDEN = " AND NOT EXISTS(SELECT 1 FROM chat_message_hidden h WHERE h.user_id=? AND h.message_id=m.id)";
   private static final String UNAVAILABLE = "该消息已不可用";
 
   private final JdbcTemplate db;
@@ -97,6 +100,7 @@ public class ChatService {
       db.update("DELETE FROM chat_message WHERE conversation_id=?", conv);
       db.update("DELETE FROM chat_member WHERE conversation_id=?", conv);
       db.update("DELETE FROM chat_draft WHERE conversation_id=?", conv);
+      db.update("DELETE FROM chat_mute WHERE conversation_id=?", conv);
       db.update("DELETE FROM chat_conversation WHERE id=?", conv);
     }
   }
@@ -136,7 +140,7 @@ public class ChatService {
 
   public List<Map<String, Object>> conversations(SessionUser u) {
     List<Map<String, Object>> rows = db.queryForList(
-        "SELECT c.id,c.conv_type,c.dept_id,c.direct_key,c.last_message_id,c.last_message_at,m.first_visible_id,m.last_read_id,d.name dept_name,d.status dept_status FROM chat_member m JOIN chat_conversation c ON c.id=m.conversation_id LEFT JOIN department d ON d.id=c.dept_id WHERE m.user_id=? AND m.left_at IS NULL AND (c.conv_type='DIRECT' OR d.id IS NOT NULL) ORDER BY COALESCE(c.last_message_at,m.joined_at) DESC LIMIT 100", u.id());
+        "SELECT c.id,c.conv_type,c.dept_id,c.direct_key,c.last_message_id,c.last_message_at,m.first_visible_id,m.last_read_id,m.pinned,m.remark,c.avatar_file_id,d.name dept_name,d.status dept_status FROM chat_member m JOIN chat_conversation c ON c.id=m.conversation_id LEFT JOIN department d ON d.id=c.dept_id WHERE m.user_id=? AND m.left_at IS NULL AND (c.conv_type='DIRECT' OR d.id IS NOT NULL) ORDER BY m.pinned DESC,COALESCE(c.last_message_at,m.joined_at) DESC LIMIT 100", u.id());
     Map<Long, Integer> unread = unreadMap(u.id());
     boolean anyDirect = false;
     for (Map<String, Object> r : rows) if ("DIRECT".equals(r.get("conv_type"))) { anyDirect = true; break; }
@@ -147,6 +151,7 @@ public class ChatService {
       boolean group = "GROUP".equals(r.get("conv_type"));
       Map<String, Object> o = new LinkedHashMap<>();
       o.put("id", id); o.put("type", r.get("conv_type")); o.put("unread", unread.getOrDefault(id, 0));
+      o.put("pinned", ((Number) r.get("pinned")).intValue() == 1); o.put("remark", r.get("remark") == null ? "" : r.get("remark")); o.put("avatarFileId", r.get("avatar_file_id"));
       if (group) {
         o.put("name", r.get("dept_name"));
         o.put("readOnly", ((Number) r.get("dept_status")).intValue() != 1);
@@ -177,6 +182,7 @@ public class ChatService {
       case "IMAGE" -> who + "[图片]";
       case "FILE" -> who + "[文件] " + jsonField(c, "name");
       case "LOCATION" -> who + "[位置] " + jsonField(c, "name");
+      case "RECORD" -> who + "[聊天记录]";
       case "SYSTEM" -> c;
       default -> who + (c.length() > 40 ? c.substring(0, 40) + "…" : c);
     };
@@ -192,7 +198,13 @@ public class ChatService {
 
   public Map<String, Object> members(SessionUser u, long convId) {
     Map<String, Object> c = membership(u, convId);
-    List<Map<String, Object>> list = db.queryForList("SELECT u.id,u.real_name name,u.job_title,u.role FROM chat_member m JOIN sys_user u ON u.id=m.user_id WHERE m.conversation_id=? AND m.left_at IS NULL ORDER BY u.id", convId);
+    List<Map<String, Object>> list = db.queryForList("SELECT u.id,u.real_name name,u.job_title,u.role,m.nickname,(SELECT COUNT(*) FROM chat_mute mu WHERE mu.conversation_id=m.conversation_id AND mu.user_id=u.id) muted FROM chat_member m JOIN sys_user u ON u.id=m.user_id WHERE m.conversation_id=? AND m.left_at IS NULL ORDER BY u.id", convId);
+    boolean group = "GROUP".equals(c.get("conv_type"));
+    for (Map<String, Object> m : list) {
+      long mid = ((Number) m.get("id")).longValue();
+      m.put("muted", ((Number) m.get("muted")).intValue() > 0);
+      m.put("canMute", group && mid != u.id() && canMute(u, mid));
+    }
     Long leader = "GROUP".equals(c.get("conv_type")) ? db.queryForObject("SELECT manager_id FROM department WHERE id=?", Long.class, c.get("dept_id")) : null;
     for (Map<String, Object> m : list) m.put("leader", leader != null && leader.equals(((Number) m.get("id")).longValue()));
     return Map.of("items", list, "readOnly", readOnly(u, c));
@@ -262,7 +274,7 @@ public class ChatService {
   }
 
   private void mustSee(SessionUser u, long otherId) {
-    if (!visibleUserIds(u).contains(otherId)) throw new AccessDeniedException("你无权查看该联系人");
+    if (!visibleUserIds(u).contains(otherId) && !sharesGroup(u.id(), otherId)) throw new AccessDeniedException("你无权查看该联系人");
   }
 
   /** 联系人资料：手机号默认打码，点击“查看完整手机号”才返回并写日志。 */
@@ -301,16 +313,16 @@ public class ChatService {
   public Map<String, Object> messages(SessionUser u, long convId, Long afterId, Long beforeId, Long from, int limit) {
     Map<String, Object> c = membership(u, convId);
     long fv = ((Number) c.get("first_visible_id")).longValue();
-    String sel = "SELECT m.id,m.sender_id,m.msg_type,m.content,m.file_id,m.status,m.created_at,TIMESTAMPDIFF(SECOND,m.created_at,NOW()) age,us.real_name sender_name,f.id fav_id FROM chat_message m LEFT JOIN sys_user us ON us.id=m.sender_id LEFT JOIN chat_favorite f ON f.user_id=? AND f.message_id=m.id WHERE m.conversation_id=? AND m.id>?";
+    String sel = "SELECT " + MSG_COLS + ",f.id fav_id" + MSG_FROM + "LEFT JOIN chat_favorite f ON f.user_id=? AND f.message_id=m.id WHERE m.conversation_id=? AND m.id>?" + NOT_HIDDEN;
     List<Map<String, Object>> rows;
     boolean hasMore = false;
     if (afterId != null) {
-      rows = db.queryForList(sel + " AND m.id>? ORDER BY m.id ASC LIMIT 100", u.id(), convId, fv, afterId);
+      rows = db.queryForList(sel + " AND m.id>? ORDER BY m.id ASC LIMIT 100", u.id(), convId, fv, u.id(), afterId);
     } else {
       int lim = Math.max(1, Math.min(limit <= 0 ? PAGE : limit, 50));
       rows = beforeId != null
-          ? db.queryForList(sel + " AND m.id<? ORDER BY m.id DESC LIMIT ?", u.id(), convId, fv, beforeId, lim + 1)
-          : db.queryForList(sel + " ORDER BY m.id DESC LIMIT ?", u.id(), convId, fv, lim + 1);
+          ? db.queryForList(sel + " AND m.id<? ORDER BY m.id DESC LIMIT ?", u.id(), convId, fv, u.id(), beforeId, lim + 1)
+          : db.queryForList(sel + " ORDER BY m.id DESC LIMIT ?", u.id(), convId, fv, u.id(), lim + 1);
       if (rows.size() > lim) { hasMore = true; rows = new ArrayList<>(rows.subList(0, lim)); }
       Collections.reverse(rows);
     }
@@ -321,7 +333,7 @@ public class ChatService {
     if (afterId != null && from != null) {
       // 已加载消息可能被撤回或变为不可用，轮询时一并带回状态变化
       List<Map<String, Object>> ch = new ArrayList<>();
-      for (Map<String, Object> r : db.queryForList("SELECT m.id,m.sender_id,m.msg_type,m.content,m.file_id,m.status,m.created_at,TIMESTAMPDIFF(SECOND,m.created_at,NOW()) age,us.real_name sender_name,NULL fav_id FROM chat_message m LEFT JOIN sys_user us ON us.id=m.sender_id WHERE m.conversation_id=? AND m.id>=? AND m.id<=? AND m.status<>'NORMAL' ORDER BY m.id LIMIT 200", convId, Math.max(from, fv + 1), afterId)) ch.add(dto(u, r));
+      for (Map<String, Object> r : db.queryForList("SELECT " + MSG_COLS + ",NULL fav_id" + MSG_FROM + "WHERE m.conversation_id=? AND m.id>=? AND m.id<=? AND m.status<>'NORMAL' ORDER BY m.id LIMIT 200", convId, Math.max(from, fv + 1), afterId)) ch.add(dto(u, r));
       out.put("changed", ch);
     }
     return out;
@@ -340,8 +352,10 @@ public class ChatService {
     o.put("type", type);
     String content = r.get("content") == null ? "" : String.valueOf(r.get("content"));
     if ("IMAGE".equals(type) || "FILE".equals(type)) { o.put("fileName", jsonField(content, "name")); o.put("fileSize", jsonField(content, "size")); }
-    else if ("LOCATION".equals(type)) { o.put("locationName", jsonField(content, "name")); o.put("address", jsonField(content, "address")); }
+    else if ("LOCATION".equals(type)) { o.put("locationName", jsonField(content, "name")); o.put("address", jsonField(content, "address")); o.put("lat", jsonField(content, "lat")); o.put("lng", jsonField(content, "lng")); }
+    else if ("RECORD".equals(type)) { o.put("recordTitle", jsonField(content, "title")); try { o.put("record", json.readTree(content).get("items")); } catch (Exception e) { o.put("record", List.of()); } }
     else o.put("content", content);
+    if (r.get("quote_id") != null) o.put("quote", quoteOf(((Number) r.get("quote_id")).longValue()));
     o.put("canRecall", mine && ((Number) r.get("age")).intValue() <= RECALL_SECONDS && !"SYSTEM".equals(type));
     return o;
   }
@@ -353,6 +367,7 @@ public class ChatService {
   private Map<String, Object> writable(SessionUser u, long convId) {
     Map<String, Object> c = membership(u, convId);
     if (readOnly(u, c)) throw new IllegalArgumentException("该会话当前是只读状态，不能发送消息");
+    if ("GROUP".equals(c.get("conv_type")) && isMuted(convId, u.id())) throw new IllegalArgumentException("你已被禁言，暂时不能在本群发言");
     if ("DIRECT".equals(c.get("conv_type"))) {
       long other = otherOf(String.valueOf(c.get("direct_key")), u.id());
       db.update("INSERT IGNORE INTO chat_member(conversation_id,user_id,first_visible_id,last_read_id) VALUES(?,?,0,0)", convId, other);
@@ -361,7 +376,7 @@ public class ChatService {
   }
 
   private Map<String, Object> existing(SessionUser u, String clientId) {
-    List<Map<String, Object>> r = db.queryForList("SELECT m.id,m.sender_id,m.msg_type,m.content,m.file_id,m.status,m.created_at,TIMESTAMPDIFF(SECOND,m.created_at,NOW()) age,us.real_name sender_name,NULL fav_id FROM chat_message m LEFT JOIN sys_user us ON us.id=m.sender_id WHERE m.sender_id=? AND m.client_msg_id=?", u.id(), clientId);
+    List<Map<String, Object>> r = db.queryForList("SELECT " + MSG_COLS + ",NULL fav_id" + MSG_FROM + "WHERE m.sender_id=? AND m.client_msg_id=?", u.id(), clientId);
     return r.isEmpty() ? null : dto(u, r.get(0));
   }
 
@@ -371,7 +386,10 @@ public class ChatService {
   }
 
   @Transactional
-  public Map<String, Object> sendText(SessionUser u, long convId, String clientMsgId, String text) {
+  public Map<String, Object> sendText(SessionUser u, long convId, String clientMsgId, String text) { return sendText(u, convId, clientMsgId, text, null); }
+
+  @Transactional
+  public Map<String, Object> sendText(SessionUser u, long convId, String clientMsgId, String text, Long quoteId) {
     String cid = clientId(clientMsgId);
     Map<String, Object> dup = existing(u, cid);
     if (dup != null) return dup;
@@ -379,12 +397,20 @@ public class ChatService {
     String t = text == null ? "" : text.strip();
     if (t.isEmpty()) throw new IllegalArgumentException("消息不能为空");
     if (t.length() > TEXT_MAX) throw new IllegalArgumentException("单条文字消息最多 " + TEXT_MAX + " 个字");
-    return insert(u, convId, "TEXT", t, null, cid);
+    Long q = null;
+    if (quoteId != null) {
+      Map<String, Object> mem = membership(u, convId);
+      Integer ok = db.queryForObject("SELECT COUNT(*) FROM chat_message WHERE id=? AND conversation_id=? AND id>?", Integer.class, quoteId, convId, mem.get("first_visible_id"));
+      if (ok != null && ok > 0) q = quoteId;
+    }
+    return insert(u, convId, "TEXT", t, null, cid, q);
   }
 
-  private Map<String, Object> insert(SessionUser u, long convId, String type, String content, Long fileId, String cid) {
+  private Map<String, Object> insert(SessionUser u, long convId, String type, String content, Long fileId, String cid) { return insert(u, convId, type, content, fileId, cid, null); }
+
+  private Map<String, Object> insert(SessionUser u, long convId, String type, String content, Long fileId, String cid, Long quoteId) {
     try {
-      db.update("INSERT INTO chat_message(conversation_id,sender_id,msg_type,content,file_id,client_msg_id) VALUES(?,?,?,?,?,?)", convId, u.id(), type, content, fileId, cid);
+      db.update("INSERT INTO chat_message(conversation_id,sender_id,msg_type,content,file_id,client_msg_id,quote_id) VALUES(?,?,?,?,?,?,?)", convId, u.id(), type, content, fileId, cid, quoteId);
     } catch (DuplicateKeyException e) {
       Map<String, Object> dup = existing(u, cid);
       if (dup != null) return dup;
@@ -412,7 +438,7 @@ public class ChatService {
     String name = cleanName(file.getOriginalFilename());
     String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
     boolean image = IMAGE_EXT.contains(ext);
-    if (!image && !FILE_EXT.contains(ext)) throw new IllegalArgumentException("不支持该文件类型，仅支持图片（jpg、png、webp、gif）以及 pdf、Word、Excel、PowerPoint、txt、zip");
+    if (!image && !FILE_EXT.contains(ext)) throw new IllegalArgumentException("不支持该文件类型，仅支持图片（jpg、png、webp、gif）以及 pdf、Word、Excel、PowerPoint、txt、md、zip、mp4、webm、mp3、wav、m4a、ogg");
     if (image && file.getSize() > IMAGE_MAX) throw new IllegalArgumentException("图片不能超过 10MB");
     if (!image && file.getSize() > FILE_MAX) throw new IllegalArgumentException("文件不能超过 30MB");
     byte[] bytes = file.getBytes();
@@ -617,7 +643,7 @@ public class ChatService {
     Map<String, Object> mem = membership(u, ((Number) m.get("conversation_id")).longValue());
     if (((Number) m.get("id")).longValue() <= ((Number) mem.get("first_visible_id")).longValue() || !"NORMAL".equals(m.get("status")) || "SYSTEM".equals(m.get("msg_type"))) throw new IllegalArgumentException("该消息不能收藏");
     String type = String.valueOf(m.get("msg_type")), content = String.valueOf(m.get("content"));
-    String title = switch (type) { case "TEXT" -> content.length() > 50 ? content.substring(0, 50) + "…" : content; case "IMAGE", "FILE" -> jsonField(content, "name"); default -> jsonField(content, "name"); };
+    String title = switch (type) { case "TEXT" -> content.length() > 50 ? content.substring(0, 50) + "…" : content; case "IMAGE", "FILE" -> jsonField(content, "name"); case "RECORD" -> jsonField(content, "title"); default -> jsonField(content, "name"); };
     String source = ("GROUP".equals(mem.get("conv_type")) ? groupName(((Number) mem.get("dept_id")).longValue()) : "私聊") + " · " + (m.get("sender_name") == null ? "" : m.get("sender_name"));
     Long fileId = m.get("file_id") == null ? null : ((Number) m.get("file_id")).longValue();
     int n = db.update("INSERT IGNORE INTO chat_favorite(user_id,message_id,fav_type,title,snapshot,file_id,source_name) VALUES(?,?,?,?,?,?,?)", u.id(), messageId, type, title, content, fileId, source);
@@ -645,9 +671,262 @@ public class ChatService {
     Integer total = db.queryForObject("SELECT COUNT(*) FROM chat_favorite WHERE " + w, Integer.class, a.toArray());
     size = Math.max(1, Math.min(size, 50)); page = Math.max(1, page);
     a.add(size); a.add((page - 1) * size);
-    List<Map<String, Object>> rows = db.queryForList("SELECT id,message_id messageId,fav_type type,title,CASE WHEN fav_type='TEXT' THEN snapshot ELSE NULL END content,file_id IS NOT NULL hasFile,source_name source,created_at createdAt FROM chat_favorite WHERE " + w + " ORDER BY id DESC LIMIT ? OFFSET ?", a.toArray());
+    List<Map<String, Object>> rows = db.queryForList("SELECT id,message_id messageId,fav_type type,title,CASE WHEN fav_type='TEXT' THEN snapshot ELSE NULL END content,snapshot,file_id IS NOT NULL hasFile,source_name source,created_at createdAt FROM chat_favorite WHERE " + w + " ORDER BY id DESC LIMIT ? OFFSET ?", a.toArray());
+    for (Map<String, Object> r : rows) {
+      Object raw = r.remove("snapshot");
+      String snap = raw == null ? "" : String.valueOf(raw), ft = String.valueOf(r.get("type"));
+      if ("IMAGE".equals(ft) || "FILE".equals(ft)) {
+        String name = jsonField(snap, "name");
+        r.put("fileName", name); r.put("fileSize", jsonField(snap, "size"));
+        r.put("ext", name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "");
+      } else if ("LOCATION".equals(ft)) { r.put("address", jsonField(snap, "address")); r.put("lat", jsonField(snap, "lat")); r.put("lng", jsonField(snap, "lng")); }
+    }
     return Map.of("items", rows, "total", total == null ? 0 : total, "page", page, "size", size);
   }
+
+
+  // ---------------------------------------------------------------- 群组空间增强：引用、位置、转发、隐藏、禁言、公告等
+  private static int rank(String role) { return "ADMIN".equals(role) ? 3 : "MANAGER".equals(role) ? 2 : 1; }
+
+  boolean isMuted(long convId, long userId) {
+    Integer n = db.queryForObject("SELECT COUNT(*) FROM chat_mute WHERE conversation_id=? AND user_id=?", Integer.class, convId, userId);
+    return n != null && n > 0;
+  }
+
+  /** 只有管理员、经理能禁言，且只能禁言比自己低一级的人（管理员→经理/业务员，经理→自己管辖范围内的业务员），不能禁言同级和上级。 */
+  private boolean canMute(SessionUser actor, long targetId) {
+    if (rank(actor.role()) < 2) return false;
+    String tr = role(targetId);
+    if (tr == null || rank(tr) >= rank(actor.role())) return false;
+    return "ADMIN".equals(actor.role()) || visibleUserIds(actor).contains(targetId);
+  }
+
+  @Transactional
+  public Map<String, Object> setMute(SessionUser u, long convId, long targetId, boolean on) {
+    Map<String, Object> c = membership(u, convId);
+    if (!"GROUP".equals(c.get("conv_type"))) throw new IllegalArgumentException("只有群聊可以禁言");
+    Integer in = db.queryForObject("SELECT COUNT(*) FROM chat_member WHERE conversation_id=? AND user_id=? AND left_at IS NULL", Integer.class, convId, targetId);
+    if (in == null || in == 0) throw new IllegalArgumentException("该成员不在群中");
+    if (targetId == u.id() || !canMute(u, targetId)) throw new AccessDeniedException("你只能禁言比自己职级低的成员（同级和上级不能被禁言）");
+    if (on) {
+      if (db.update("INSERT IGNORE INTO chat_mute(conversation_id,user_id,muted_by) VALUES(?,?,?)", convId, targetId, u.id()) > 0) system(convId, userName(targetId) + " 被 " + userName(u.id()) + " 禁言");
+    } else if (db.update("DELETE FROM chat_mute WHERE conversation_id=? AND user_id=?", convId, targetId) > 0) system(convId, userName(targetId) + " 已被解除禁言");
+    audit.log(u.id(), on ? "MUTE" : "UNMUTE", "CHAT", targetId, (on ? "禁言了" : "解除禁言：") + userName(targetId));
+    return Map.of("ok", true);
+  }
+
+  boolean sharesGroup(long a, long b) {
+    Integer n = db.queryForObject("SELECT COUNT(*) FROM chat_member x JOIN chat_member y ON y.conversation_id=x.conversation_id AND y.user_id=? AND y.left_at IS NULL JOIN chat_conversation c ON c.id=x.conversation_id AND c.conv_type='GROUP' WHERE x.user_id=? AND x.left_at IS NULL", Integer.class, b, a);
+    return n != null && n > 0;
+  }
+
+  private Map<String, Object> quoteOf(long quoteId) {
+    List<Map<String, Object>> r = db.queryForList("SELECT m.msg_type,m.content,m.status,COALESCE(NULLIF(cm.nickname,''),us.real_name) sender_name" + MSG_FROM + "WHERE m.id=?", quoteId);
+    Map<String, Object> o = new LinkedHashMap<>();
+    o.put("id", quoteId);
+    if (r.isEmpty()) { o.put("senderName", ""); o.put("text", UNAVAILABLE); return o; }
+    Map<String, Object> m = r.get(0);
+    o.put("senderName", m.get("sender_name") == null ? "" : m.get("sender_name"));
+    o.put("text", briefOf(String.valueOf(m.get("msg_type")), m.get("content") == null ? "" : String.valueOf(m.get("content")), String.valueOf(m.get("status"))));
+    return o;
+  }
+
+  private String briefOf(String type, String content, String status) {
+    if ("UNAVAILABLE".equals(status)) return UNAVAILABLE;
+    if ("RECALLED".equals(status)) return "该消息已撤回";
+    return switch (type) {
+      case "IMAGE" -> "[图片]";
+      case "FILE" -> "[文件] " + jsonField(content, "name");
+      case "LOCATION" -> "[位置] " + jsonField(content, "name");
+      case "RECORD" -> "[聊天记录] " + jsonField(content, "title");
+      default -> content.length() > 80 ? content.substring(0, 80) + "…" : content;
+    };
+  }
+
+  @Transactional
+  public Map<String, Object> sendLocation(SessionUser u, long convId, String clientMsgId, String name, String address, double lat, double lng) {
+    String cid = clientId(clientMsgId);
+    Map<String, Object> dup = existing(u, cid);
+    if (dup != null) return dup;
+    writable(u, convId);
+    String n = name == null ? "" : name.strip(), a = address == null ? "" : address.strip();
+    if (n.isEmpty()) throw new IllegalArgumentException("请填写位置名称");
+    if (n.length() > 60 || a.length() > 150) throw new IllegalArgumentException("位置名称最多 60 字，地址最多 150 字");
+    if (Double.isNaN(lat) || Double.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) throw new IllegalArgumentException("位置坐标不正确");
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("name", n); body.put("address", a); body.put("lat", Math.round(lat * 1e6) / 1e6); body.put("lng", Math.round(lng * 1e6) / 1e6);
+    try { return insert(u, convId, "LOCATION", json.writeValueAsString(body), null, cid); } catch (IOException e) { throw new IllegalStateException(e); }
+  }
+
+  /** 删除消息只对自己生效：写一条“已隐藏”记录，别人仍然能看到。 */
+  @Transactional
+  public Map<String, Object> hideMessages(SessionUser u, List<Long> ids) {
+    if (ids == null || ids.isEmpty() || ids.size() > 200) throw new IllegalArgumentException("请选择要删除的消息（一次最多 200 条）");
+    for (Long id : ids) {
+      List<Long> conv = db.queryForList("SELECT conversation_id FROM chat_message WHERE id=?", Long.class, id);
+      if (conv.isEmpty()) continue;
+      membership(u, conv.get(0));
+      db.update("INSERT IGNORE INTO chat_message_hidden(user_id,message_id) VALUES(?,?)", u.id(), id);
+    }
+    return Map.of("ok", true);
+  }
+
+  /** 清空聊天记录：只影响自己，之后新消息照常显示。 */
+  @Transactional
+  public Map<String, Object> clearHistory(SessionUser u, long convId) {
+    membership(u, convId);
+    db.update("UPDATE chat_member SET first_visible_id=(SELECT COALESCE(MAX(id),0) FROM chat_message WHERE conversation_id=?),last_read_id=(SELECT COALESCE(MAX(id),0) FROM chat_message WHERE conversation_id=?) WHERE conversation_id=? AND user_id=?", convId, convId, convId, u.id());
+    return Map.of("ok", true);
+  }
+
+  public Map<String, Object> search(SessionUser u, long convId, String keyword, int page, int size) {
+    Map<String, Object> c = membership(u, convId);
+    String k = keyword == null ? "" : keyword.trim();
+    if (k.isEmpty()) return Map.of("items", List.of(), "total", 0, "page", 1, "size", size);
+    String like = "%" + k.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+    size = Math.max(1, Math.min(size, 50)); page = Math.max(1, page);
+    String where = " WHERE m.conversation_id=? AND m.id>? AND m.status='NORMAL' AND m.msg_type IN ('TEXT','FILE','LOCATION') AND m.content LIKE ?" + NOT_HIDDEN;
+    Integer total = db.queryForObject("SELECT COUNT(*)" + MSG_FROM + where, Integer.class, convId, c.get("first_visible_id"), like, u.id());
+    List<Map<String, Object>> rows = db.queryForList("SELECT " + MSG_COLS + ",NULL fav_id" + MSG_FROM + where + " ORDER BY m.id DESC LIMIT ? OFFSET ?", convId, c.get("first_visible_id"), like, u.id(), size, (page - 1) * size);
+    List<Map<String, Object>> items = new ArrayList<>();
+    for (Map<String, Object> r : rows) items.add(dto(u, r));
+    return Map.of("items", items, "total", total == null ? 0 : total, "page", page, "size", size);
+  }
+
+  // ---- 群设置：备注、昵称、置顶、公告、头像
+  private boolean leaderRole(SessionUser u) { return rank(u.role()) >= 2; }
+
+  public Map<String, Object> info(SessionUser u, long convId) {
+    Map<String, Object> c = membership(u, convId);
+    Map<String, Object> r = db.queryForMap("SELECT c.announcement,c.announcement_at,c.announcement_by,c.avatar_file_id,m.nickname,m.remark,m.pinned,(c.announcement IS NOT NULL AND (m.ann_seen_at IS NULL OR m.ann_seen_at<c.announcement_at)) unseen FROM chat_conversation c JOIN chat_member m ON m.conversation_id=c.id AND m.user_id=? WHERE c.id=?", u.id(), convId);
+    boolean group = "GROUP".equals(c.get("conv_type"));
+    Map<String, Object> o = new LinkedHashMap<>();
+    String ann = r.get("announcement") == null ? "" : String.valueOf(r.get("announcement"));
+    o.put("announcement", ann); o.put("announcementAt", r.get("announcement_at")); o.put("announcementBy", r.get("announcement_by") == null ? "" : r.get("announcement_by"));
+    boolean unseen = group && !ann.isBlank() && ((Number) r.get("unseen")).intValue() == 1;
+    o.put("announcementUnseen", unseen);
+    o.put("nickname", r.get("nickname") == null ? "" : r.get("nickname")); o.put("remark", r.get("remark") == null ? "" : r.get("remark"));
+    o.put("pinned", ((Number) r.get("pinned")).intValue() == 1);
+    o.put("avatarFileId", r.get("avatar_file_id"));
+    o.put("canManage", group && leaderRole(u));
+    o.put("muted", group && isMuted(convId, u.id()));
+    return o;
+  }
+
+  @Transactional
+  public Map<String, Object> saveSettings(SessionUser u, long convId, Map<String, Object> b) {
+    membership(u, convId);
+    if (b.containsKey("remark")) { String v = String.valueOf(b.get("remark") == null ? "" : b.get("remark")).strip(); if (v.length() > 50) throw new IllegalArgumentException("群备注最多 50 个字"); db.update("UPDATE chat_member SET remark=? WHERE conversation_id=? AND user_id=?", v.isEmpty() ? null : v, convId, u.id()); }
+    if (b.containsKey("nickname")) { String v = String.valueOf(b.get("nickname") == null ? "" : b.get("nickname")).strip(); if (v.length() > 30) throw new IllegalArgumentException("昵称最多 30 个字"); db.update("UPDATE chat_member SET nickname=? WHERE conversation_id=? AND user_id=?", v.isEmpty() ? null : v, convId, u.id()); }
+    if (b.containsKey("pinned")) db.update("UPDATE chat_member SET pinned=? WHERE conversation_id=? AND user_id=?", Boolean.TRUE.equals(b.get("pinned")) ? 1 : 0, convId, u.id());
+    return Map.of("ok", true);
+  }
+
+  @Transactional
+  public Map<String, Object> setAnnouncement(SessionUser u, long convId, String text) {
+    Map<String, Object> c = membership(u, convId);
+    if (!"GROUP".equals(c.get("conv_type"))) throw new IllegalArgumentException("只有群聊可以设置群公告");
+    if (!leaderRole(u)) throw new AccessDeniedException("只有管理员或经理可以编辑群公告");
+    String t = text == null ? "" : text.strip();
+    if (t.length() > 500) throw new IllegalArgumentException("群公告最多 500 个字");
+    if (t.isEmpty()) db.update("UPDATE chat_conversation SET announcement=NULL,announcement_at=NULL,announcement_by=NULL WHERE id=?", convId);
+    else {
+      db.update("UPDATE chat_conversation SET announcement=?,announcement_at=NOW(),announcement_by=? WHERE id=?", t, userName(u.id()), convId);
+      db.update("UPDATE chat_member SET ann_seen_at=NOW() WHERE conversation_id=? AND user_id=?", convId, u.id());
+      system(convId, userName(u.id()) + " 更新了群公告");
+    }
+    return Map.of("ok", true);
+  }
+
+  public Map<String, Object> announcementSeen(SessionUser u, long convId) {
+    membership(u, convId);
+    db.update("UPDATE chat_member SET ann_seen_at=NOW() WHERE conversation_id=? AND user_id=?", convId, u.id());
+    return Map.of("ok", true);
+  }
+
+  @Transactional
+  public Map<String, Object> setGroupAvatar(SessionUser u, long convId, MultipartFile file) throws IOException {
+    Map<String, Object> c = membership(u, convId);
+    if (!"GROUP".equals(c.get("conv_type"))) throw new IllegalArgumentException("只有群聊可以更换群头像");
+    if (!leaderRole(u)) throw new AccessDeniedException("只有管理员或经理可以更换群头像");
+    if (file == null || file.isEmpty()) throw new IllegalArgumentException("请选择图片");
+    String name = cleanName(file.getOriginalFilename());
+    String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
+    if (!IMAGE_EXT.contains(ext)) throw new IllegalArgumentException("群头像仅支持 jpg、png、webp、gif 图片");
+    if (file.getSize() > 2L * 1024 * 1024) throw new IllegalArgumentException("群头像不能超过 2MB");
+    long fid = storeImage(file.getBytes(), ext);
+    List<Long> old = db.queryForList("SELECT avatar_file_id FROM chat_conversation WHERE id=? AND avatar_file_id IS NOT NULL", Long.class, convId);
+    db.update("UPDATE chat_conversation SET avatar_file_id=? WHERE id=?", fid, convId);
+    if (!old.isEmpty()) release(old.get(0));
+    system(convId, userName(u.id()) + " 更换了群头像");
+    return Map.of("fileId", fid);
+  }
+
+  /** 群头像：同群成员可读，缩略图优先。 */
+  public Download groupAvatar(SessionUser u, long convId) throws IOException {
+    membership(u, convId);
+    List<Long> fid = db.queryForList("SELECT avatar_file_id FROM chat_conversation WHERE id=? AND avatar_file_id IS NOT NULL", Long.class, convId);
+    if (fid.isEmpty()) throw new IllegalArgumentException("该群没有设置头像");
+    Map<String, Object> f = db.queryForMap("SELECT file_path,thumb_path,mime FROM chat_file WHERE id=?", fid.get(0));
+    String path = f.get("thumb_path") != null ? (String) f.get("thumb_path") : (String) f.get("file_path");
+    Path p = root.resolve(path).normalize();
+    if (!p.startsWith(root) || !Files.isRegularFile(p)) throw new IllegalArgumentException("文件已不存在");
+    return new Download(Files.readAllBytes(p), "avatar", String.valueOf(f.get("mime")));
+  }
+
+  // ---- 转发（逐条 / 合并）
+  @Transactional
+  public Map<String, Object> forward(SessionUser u, List<Long> messageIds, List<Map<String, Object>> targets, boolean merge) {
+    if (messageIds == null || messageIds.isEmpty() || messageIds.size() > 100) throw new IllegalArgumentException("请选择 1～100 条消息");
+    if (targets == null || targets.isEmpty() || targets.size() > 9) throw new IllegalArgumentException("请选择 1～9 个转发对象");
+    List<Map<String, Object>> src = new ArrayList<>();
+    Long srcConv = null;
+    for (Long id : new TreeSet<>(messageIds)) {
+      List<Map<String, Object>> r = db.queryForList("SELECT m.id,m.conversation_id,m.msg_type,m.content,m.file_id,m.status,m.created_at,COALESCE(NULLIF(cm.nickname,''),us.real_name) sender_name" + MSG_FROM + "WHERE m.id=?", id);
+      if (r.isEmpty()) throw new IllegalArgumentException("消息不存在");
+      Map<String, Object> m = r.get(0);
+      long conv = ((Number) m.get("conversation_id")).longValue();
+      Map<String, Object> mem = membership(u, conv);
+      if (srcConv == null) srcConv = conv; else if (srcConv != conv) throw new IllegalArgumentException("一次只能转发同一个会话里的消息");
+      Integer hid = db.queryForObject("SELECT COUNT(*) FROM chat_message_hidden WHERE user_id=? AND message_id=?", Integer.class, u.id(), id);
+      if (((Number) m.get("id")).longValue() <= ((Number) mem.get("first_visible_id")).longValue() || !"NORMAL".equals(m.get("status")) || "SYSTEM".equals(m.get("msg_type")) || (hid != null && hid > 0)) throw new IllegalArgumentException("所选消息中有不能转发的内容（已撤回、已删除或系统消息）");
+      src.add(m);
+    }
+    Map<String, Object> srcMem = membership(u, srcConv);
+    String title = ("GROUP".equals(srcMem.get("conv_type")) ? groupName(((Number) srcMem.get("dept_id")).longValue()) : "聊天") + "的聊天记录";
+    List<Long> convs = new ArrayList<>();
+    for (Map<String, Object> t : targets) {
+      long conv;
+      if (t.get("convId") != null) conv = ((Number) t.get("convId")).longValue();
+      else if (t.get("userId") != null) conv = ((Number) openDirect(u, ((Number) t.get("userId")).longValue()).get("id")).longValue();
+      else throw new IllegalArgumentException("转发对象不正确");
+      writable(u, conv);
+      if (!convs.contains(conv)) convs.add(conv);
+    }
+    String mergedJson = null;
+    if (merge) {
+      List<Map<String, Object>> items = new ArrayList<>();
+      for (Map<String, Object> m : src) {
+        String type = String.valueOf(m.get("msg_type")), c = m.get("content") == null ? "" : String.valueOf(m.get("content"));
+        String text = "TEXT".equals(type) ? (c.length() > 200 ? c.substring(0, 200) + "…" : c) : briefOf(type, c, "NORMAL");
+        Map<String, Object> it = new LinkedHashMap<>();
+        it.put("name", m.get("sender_name") == null ? "" : m.get("sender_name")); it.put("text", text); it.put("time", String.valueOf(m.get("created_at")).replace('T', ' ').substring(0, 16));
+        items.add(it);
+      }
+      try { mergedJson = json.writeValueAsString(Map.of("title", title, "items", items)); } catch (IOException e) { throw new IllegalStateException(e); }
+    }
+    for (long conv : convs) {
+      if (mergedJson != null) { insert(u, conv, "RECORD", mergedJson, null, uuid()); continue; }
+      for (Map<String, Object> m : src) {
+        Long fid = m.get("file_id") == null ? null : ((Number) m.get("file_id")).longValue();
+        if (fid != null) db.update("UPDATE chat_file SET ref_count=ref_count+1 WHERE id=?", fid);
+        insert(u, conv, String.valueOf(m.get("msg_type")), String.valueOf(m.get("content")), fid, uuid());
+      }
+    }
+    return Map.of("ok", true, "targets", convs.size());
+  }
+
+  private static String uuid() { return UUID.randomUUID().toString().replace("-", ""); }
 
   // ---------------------------------------------------------------- 工具与演示数据
   private String userName(long id) {

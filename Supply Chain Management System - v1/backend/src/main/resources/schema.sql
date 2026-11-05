@@ -62,3 +62,5 @@ INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUE
 
 -- ===== 工作台快捷方式（每人自己的） =====
 CREATE TABLE IF NOT EXISTS user_shortcut (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, label VARCHAR(30) NOT NULL, path VARCHAR(80) NOT NULL, color VARCHAR(9) NULL, sort_no INT NOT NULL DEFAULT 0, INDEX idx_user_shortcut(user_id,sort_no));
+CREATE TABLE IF NOT EXISTS chat_message_hidden (user_id BIGINT NOT NULL, message_id BIGINT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,message_id));
+CREATE TABLE IF NOT EXISTS chat_mute (conversation_id BIGINT NOT NULL, user_id BIGINT NOT NULL, muted_by BIGINT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(conversation_id,user_id));

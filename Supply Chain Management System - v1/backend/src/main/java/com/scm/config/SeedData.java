@@ -80,6 +80,15 @@ public class SeedData implements CommandLineRunner {
       db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES('MANAGER','mail:send')");
       db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('mail-v1')");
     }
+    ensureColumn("chat_message","quote_id","BIGINT NULL");
+    ensureColumn("chat_member","nickname","VARCHAR(30) NULL");
+    ensureColumn("chat_member","remark","VARCHAR(50) NULL");
+    ensureColumn("chat_member","pinned","TINYINT NOT NULL DEFAULT 0");
+    ensureColumn("chat_member","ann_seen_at","DATETIME NULL");
+    ensureColumn("chat_conversation","announcement","TEXT NULL");
+    ensureColumn("chat_conversation","announcement_at","DATETIME NULL");
+    ensureColumn("chat_conversation","announcement_by","VARCHAR(50) NULL");
+    ensureColumn("chat_conversation","avatar_file_id","BIGINT NULL");
     ensureIndex("chat_message","idx_chat_msg_sender","conversation_id,sender_id,status");
     chat.backfill();
     chat.seedDemo();
@@ -95,6 +104,7 @@ public class SeedData implements CommandLineRunner {
       batch(wh,sku1,"DEMO-SENSOR-001",12,op); batch(wh,sku1,"DEMO-SENSOR-002",18,op); batch(wh,sku2,"DEMO-CONTROL-001",14,op); batch(wh,sku3,"DEMO-FASTENER-001",48,op);
     }
   }
+  private void ensureColumn(String table,String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?",Integer.class,table,name);if(n==null||n==0)db.execute("ALTER TABLE "+table+" ADD COLUMN "+name+" "+definition);}
   private void ensureUserColumn(String name,String definition){Integer n=db.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME=?",Integer.class,name);if(n==null||n==0)db.execute("ALTER TABLE sys_user ADD COLUMN "+name+" "+definition);}
   /** 演示部门：仓储部（一级）→ 入库组（二级）→ 上海仓储组（三级）。负责人是经理，admin 与 operator 只是成员。 */
   private void seedDepartments(){
