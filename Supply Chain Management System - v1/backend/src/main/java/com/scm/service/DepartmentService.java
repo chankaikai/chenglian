@@ -25,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DepartmentService {
   public static final int MAX_LEVEL = 3;
+  /** 业务类型：决定部门成员能看到、能做哪些业务。 */
+  public static final Set<String> BIZ_TYPES = Set.of("PURCHASE", "SALES", "WAREHOUSE", "GENERAL");
+  public static String bizLabel(String t) { return switch (t) { case "PURCHASE" -> "采购部"; case "SALES" -> "销售部"; case "WAREHOUSE" -> "仓储部"; default -> "综合/行政"; }; }
   /** type：JOIN / LEAVE。 */
   public record MembershipEvent(String type, long userId, long deptId) {}
 
@@ -42,7 +45,7 @@ public class DepartmentService {
   private void must(SessionUser a, String code) { if (!permissions.has(a, code)) throw new AccessDeniedException("缺少权限：" + code); }
 
   private Map<String, Object> dept(long id) {
-    List<Map<String, Object>> r = db.queryForList("SELECT id,code,name,parent_id,manager_id,sort_no,remark,status FROM department WHERE id=?", id);
+    List<Map<String, Object>> r = db.queryForList("SELECT id,code,name,parent_id,manager_id,sort_no,remark,status,biz_type FROM department WHERE id=?", id);
     if (r.isEmpty()) throw new IllegalArgumentException("部门不存在");
     return r.get(0);
   }
@@ -79,7 +82,7 @@ public class DepartmentService {
   // ---------- 部门树 ----------
   public List<Map<String, Object>> list(SessionUser actor, String keyword, String status) {
     Set<Long> visible = visibleIds(actor);
-    StringBuilder sql = new StringBuilder("SELECT d.id,d.code,d.name,d.parent_id,d.manager_id,d.sort_no,d.remark,d.status,d.created_at,"
+    StringBuilder sql = new StringBuilder("SELECT d.id,d.code,d.name,d.parent_id,d.manager_id,d.sort_no,d.remark,d.status,d.biz_type,d.created_at,"
         + "(SELECT p.name FROM department p WHERE p.id=d.parent_id) parent_name,"
         + "(SELECT COALESCE(m.real_name,m.username) FROM sys_user m WHERE m.id=d.manager_id) manager_name,"
         + "(SELECT COUNT(*) FROM user_department ud WHERE ud.dept_id=d.id) member_count,"
@@ -101,7 +104,7 @@ public class DepartmentService {
   }
 
   /** 下拉选择用：任何已登录用户可读，只含启用的部门。 */
-  public List<Map<String, Object>> options() { return db.queryForList("SELECT id,name,parent_id FROM department WHERE status=1 ORDER BY sort_no,id"); }
+  public List<Map<String, Object>> options() { return db.queryForList("SELECT id,name,parent_id,biz_type FROM department WHERE status=1 ORDER BY sort_no,id"); }
 
   /** 可选负责人：启用的经理；仅当系统里启用的经理不超过一名时，管理员可暂代。 */
   public List<Map<String, Object>> leaderCandidates(SessionUser actor) {
@@ -151,6 +154,8 @@ public class DepartmentService {
     int sort = body.get("sortNo") == null || String.valueOf(body.get("sortNo")).isBlank() ? 0 : Integer.parseInt(String.valueOf(body.get("sortNo")));
     int status = body.get("status") == null ? 1 : Integer.parseInt(String.valueOf(body.get("status")));
     if (status != 0 && status != 1) throw new IllegalArgumentException("状态值无效");
+    String bizType = text(body.get("bizType")).toUpperCase();
+    if (!bizType.isEmpty() && !BIZ_TYPES.contains(bizType)) throw new IllegalArgumentException("业务类型无效");
     Object leaderRaw = body.get("managerId");
     if (leaderRaw == null || String.valueOf(leaderRaw).isBlank()) throw new IllegalArgumentException("每个部门必须指定一名负责人");
     long leader = Long.parseLong(String.valueOf(leaderRaw));
@@ -164,7 +169,10 @@ public class DepartmentService {
           if (level(parent) >= MAX_LEVEL) throw new IllegalArgumentException("部门最多三级，三级小组下面不能再创建");
           mustManage(actor, parent);
         }
-        db.update("INSERT INTO department(code,name,parent_id,manager_id,sort_no,remark,status) VALUES(?,?,?,?,?,?,?)", code, name, parent, leader, sort, remark.isEmpty() ? null : remark, status);
+        // 下级部门继承上级的业务类型；一级部门未填写则为综合/行政
+        String biz = parent != null ? String.valueOf(dept(parent).get("biz_type")) : (bizType.isEmpty() ? "GENERAL" : bizType);
+        db.update("INSERT INTO department(code,name,parent_id,manager_id,sort_no,remark,status,biz_type) VALUES(?,?,?,?,?,?,?,?)", code, name, parent, leader, sort, remark.isEmpty() ? null : remark, status, biz);
+        permissions.invalidate();
         long target = Objects.requireNonNull(db.queryForObject("SELECT LAST_INSERT_ID()", Long.class));
         audit.log(actor.id(), "CREATE", "department", target, actorLabel(actor) + "新增了" + levelName(parent == null ? 1 : level(parent) + 1) + "「" + name + "」（编码 " + code + "），上级为「" + (parent == null ? "无" : String.valueOf(dept(parent).get("name"))) + "」，负责人 " + userName(leader));
         return Map.of("ok", true, "id", target);
@@ -177,6 +185,12 @@ public class DepartmentService {
         audit.log(actor.id(), "LEADER_CHANGE", "department", id, actorLabel(actor) + "将部门「" + old.get("name") + "」的负责人由 " + userName(num(old.get("manager_id"))) + " 更换为 " + userName(leader));
       }
       db.update("UPDATE department SET code=?,name=?,manager_id=?,sort_no=?,remark=?,status=? WHERE id=?", code, name, leader, sort, remark.isEmpty() ? null : remark, status, id);
+      if (!bizType.isEmpty() && old.get("parent_id") == null && !isDefault(old) && !bizType.equals(String.valueOf(old.get("biz_type")))) {
+        // 只有一级部门能改业务类型，改后整棵子树同步，保证下级与上级一致
+        for (Long d : subtree(id)) db.update("UPDATE department SET biz_type=? WHERE id=?", bizType, d);
+        audit.log(actor.id(), "UPDATE", "department", id, actorLabel(actor) + "将部门「" + old.get("name") + "」的业务类型由 " + bizLabel(String.valueOf(old.get("biz_type"))) + " 改为 " + bizLabel(bizType));
+      }
+      permissions.invalidate();
       audit.log(actor.id(), "UPDATE", "department", id, actorLabel(actor) + "修改了" + levelName(level(id)) + "「" + old.get("name") + "」（编码 " + old.get("code") + "）：名称 " + old.get("name") + " → " + name + "；编码 " + old.get("code") + " → " + code + "；状态 " + (num(old.get("status")) == 1 ? "启用" : "停用") + " → " + (status == 1 ? "启用" : "停用") + "；排序 " + old.get("sort_no") + " → " + sort);
       return Map.of("ok", true, "id", id);
     } catch (DuplicateKeyException e) { throw new IllegalArgumentException("部门编码已存在"); }

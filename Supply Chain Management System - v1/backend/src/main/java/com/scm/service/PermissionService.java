@@ -15,7 +15,7 @@ public class PermissionService {
   // 权限每个请求都要查，这里做 3 秒的内存缓存；管理员改权限时会立即清空缓存。
   private final java.util.concurrent.ConcurrentHashMap<Long, Object[]> cache = new java.util.concurrent.ConcurrentHashMap<>();
   private volatile Object[] adminCache;
-  public void invalidate() { cache.clear(); adminCache = null; }
+  public void invalidate() { cache.clear(); adminCache = null; scopeCache.clear(); }
   @SuppressWarnings("unchecked")
   private Set<String> adminSet() {
     Object[] e = adminCache; long now = System.currentTimeMillis();
@@ -31,7 +31,53 @@ public class PermissionService {
   }
   public boolean has(SessionUser user, String permission) {
     if ("ADMIN".equals(user.role())) return adminSet().contains(permission);
-    return permissions(user.id(), user.role()).contains(permission);
+    return permissions(user.id(), user.role()).contains(permission) && scopeAllows(user.id(), permission);
+  }
+
+  // ---------- 业务范围：按所在部门的业务类型限制可用业务 ----------
+  private final java.util.concurrent.ConcurrentHashMap<Long, Object[]> scopeCache = new java.util.concurrent.ConcurrentHashMap<>();
+  /** 用户所属（成员或负责人）的启用部门的业务类型集合；管理员返回全部。 */
+  @SuppressWarnings("unchecked")
+  public Set<String> scopes(long userId, String role) {
+    if ("ADMIN".equals(role)) return new LinkedHashSet<>(List.of("PURCHASE", "SALES", "WAREHOUSE", "GENERAL"));
+    Object[] e = scopeCache.get(userId); long now = System.currentTimeMillis();
+    if (e != null && now - (Long) e[0] < 3000) return new LinkedHashSet<>((Set<String>) e[1]);
+    Set<String> v = new LinkedHashSet<>(db.queryForList("SELECT DISTINCT d.biz_type FROM department d WHERE d.status=1 AND (d.manager_id=? OR EXISTS (SELECT 1 FROM user_department ud WHERE ud.dept_id=d.id AND ud.user_id=?))", String.class, userId, userId));
+    if (scopeCache.size() > 5000) scopeCache.clear();
+    scopeCache.put(userId, new Object[] { now, v });
+    return new LinkedHashSet<>(v);
+  }
+  /** 权限点需要的业务类型；null 表示不受业务范围限制。 */
+  static Set<String> requiredScopes(String code) {
+    int i = code.indexOf(':'); if (i < 0) return null;
+    String m = code.substring(0, i), a = code.substring(i + 1);
+    switch (m) {
+      case "purchase":
+        if (a.equals("inbound")) return Set.of("WAREHOUSE");
+        if (a.equals("return")) return Set.of("PURCHASE", "WAREHOUSE");
+        return Set.of("PURCHASE");
+      case "sale": return a.equals("outbound") ? Set.of("WAREHOUSE") : Set.of("SALES");
+      case "inventory": return a.equals("view") || a.equals("movement") || a.equals("warning") || a.equals("export") ? Set.of("PURCHASE", "SALES", "WAREHOUSE") : Set.of("WAREHOUSE");
+      case "warehouse": return a.equals("view") ? Set.of("PURCHASE", "SALES", "WAREHOUSE") : Set.of("WAREHOUSE");
+      case "product": return a.equals("view") || a.equals("history") ? Set.of("PURCHASE", "SALES", "WAREHOUSE") : Set.of("PURCHASE", "WAREHOUSE");
+      case "partner": return Set.of("PURCHASE", "SALES");
+      default: return null;
+    }
+  }
+  private boolean scopeAllows(long userId, String permission) {
+    Set<String> need = requiredScopes(permission);
+    if (need == null) return true;
+    Set<String> mine = scopes(userId, "OPERATOR");
+    for (String n : need) if (mine.contains(n)) return true;
+    return false;
+  }
+  /** 生效权限：角色权限 ∩ 部门业务范围。登录和 /me 用它，前端菜单因此随部门自动变化。 */
+  public Set<String> effectivePermissions(long userId, String role) {
+    Set<String> raw = permissions(userId, role);
+    if ("ADMIN".equals(role)) return raw;
+    Set<String> out = new LinkedHashSet<>();
+    for (String c : raw) if (scopeAllows(userId, c)) out.add(c);
+    return out;
   }
   @SuppressWarnings("unchecked")
   public Set<String> permissions(long userId, String role) {

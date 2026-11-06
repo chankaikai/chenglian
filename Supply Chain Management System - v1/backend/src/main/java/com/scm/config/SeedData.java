@@ -27,6 +27,7 @@ public class SeedData implements CommandLineRunner {
     Integer pidIdx=db.queryForObject("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND INDEX_NAME='uk_user_public_id_key'",Integer.class);
     if(pidIdx==null||pidIdx==0)db.execute("CREATE UNIQUE INDEX uk_user_public_id_key ON sys_user(public_id_key)");
     ensureDepartmentColumn("manager_id", "BIGINT NULL");
+    ensureDepartmentColumn("biz_type", "VARCHAR(20) NOT NULL DEFAULT 'GENERAL'");
     ensureOrderItemColumn("shipped_qty", "DECIMAL(18,3) NOT NULL DEFAULT 0");
     ensureIndex("biz_order","idx_order_created","created_at,id");
     ensureIndex("biz_order","idx_order_status_created","status,created_at");
@@ -69,6 +70,14 @@ public class SeedData implements CommandLineRunner {
     seedUser("operator","Operator@123","业务专员","OPERATOR");
     publicIds.backfill();
     seedDepartments();
+    Integer bizMig=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='biz-type-v1'",Integer.class);
+    if(bizMig==null||bizMig==0){
+      db.update("UPDATE department SET biz_type='WAREHOUSE' WHERE code='CK' OR code LIKE 'CK-%' OR name LIKE '%仓%'");
+      db.update("UPDATE department SET biz_type='PURCHASE' WHERE code='CG' OR code LIKE 'CG-%' OR name LIKE '%采购%'");
+      db.update("UPDATE department SET biz_type='SALES' WHERE code='XS' OR code LIKE 'XS-%' OR name LIKE '%销售%'");
+      db.update("UPDATE department SET biz_type='GENERAL' WHERE code='DEFAULT'");
+      db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('biz-type-v1')");
+    }
     Integer chatMig=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='chat-v1'",Integer.class);
     if(chatMig==null||chatMig==0){
       for(String r:new String[]{"MANAGER","OPERATOR"})for(String c:new String[]{"chat:view","chat:send","chat:download","chat:favorite"})db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES(?,?)",r,c);

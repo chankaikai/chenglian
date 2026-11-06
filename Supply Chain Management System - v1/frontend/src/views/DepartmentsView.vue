@@ -7,6 +7,7 @@ import SelectBar from '../components/SelectBar.vue'
 import { ElMessage,ElMessageBox } from 'element-plus'
 import { Plus,Refresh,Edit,Delete,User } from '@element-plus/icons-vue'
 
+const bizNames:Record<string,string>={PURCHASE:'采购部',SALES:'销售部',WAREHOUSE:'仓储部',GENERAL:'综合/行政'}
 const auth=useAuth(),all=ref<any[]>([]),loading=ref(false),search=ref(''),statusFilter=ref(''),dialog=ref(false),editing=ref<any>(null),form=ref<any>({}),candidates=ref<any[]>([])
 const isAdmin=computed(()=>auth.user?.role==='ADMIN')
 const canCreate=computed(()=>auth.hasPermission('department:create')),canEdit=computed(()=>auth.hasPermission('department:edit')),canDelete=computed(()=>auth.hasPermission('department:delete'))
@@ -21,7 +22,7 @@ function notice(res:any,done:string){ElMessage.success(done)}
 async function load(){loading.value=true;try{all.value=await api<any[]>('get','/departments')}finally{loading.value=false}}
 async function loadCandidates(){try{candidates.value=await api<any[]>('get','/departments/leader-candidates')}catch{candidates.value=[]}}
 async function open(row?:any,parentRow?:any){await loadCandidates();editing.value=row||null;const lead=row?row.manager_id:(parentRow&&candidates.value.find(c=>c.id===auth.user?.id)?auth.user?.id:candidates.value[0]?.id)
-  form.value=row?{code:row.code,name:row.name,parentId:row.parent_id??null,managerId:row.manager_id,sortNo:row.sort_no,remark:row.remark||'',status:Number(row.status)}:{code:'',name:'',parentId:parentRow?parentRow.id:null,managerId:lead??null,sortNo:0,remark:'',status:1};dialog.value=true}
+  form.value=row?{code:row.code,name:row.name,parentId:row.parent_id??null,managerId:row.manager_id,sortNo:row.sort_no,remark:row.remark||'',status:Number(row.status),bizType:row.biz_type||'GENERAL'}:{code:'',name:'',parentId:parentRow?parentRow.id:null,managerId:lead??null,sortNo:0,remark:'',status:1,bizType:parentRow?parentRow.biz_type:'GENERAL'};dialog.value=true}
 async function save(){if(!String(form.value.code||'').trim()||!String(form.value.name||'').trim()){ElMessage.warning('请填写部门编码和名称');return}if(!form.value.managerId){ElMessage.warning('请选择部门负责人');return}try{await api(editing.value?'put':'post',`/departments${editing.value?'/'+editing.value.id:''}`,form.value);ElMessage.success('部门已保存');dialog.value=false;await load()}catch{}}
 async function remove(row:any){try{await ElMessageBox.confirm(`确定删除“${row.name}”及其全部下级部门？`,'删除确认',{type:'warning',confirmButtonText:'删除',cancelButtonText:'取消'})}catch{return}try{await api('delete',`/departments/${row.id}`);ElMessage.success('部门已删除');await load()}catch{}}
 
@@ -56,6 +57,7 @@ onMounted(load)
         <el-table-column width="48"><template #header><el-checkbox :model-value="sel.allSelected" :indeterminate="sel.some" @change="sel.toggleAll()"/></template><template #default="s"><el-checkbox :model-value="sel.isSelected(s.row)" @change="(v:any)=>sel.toggle(s.row,!!v)"/></template></el-table-column>
         <el-table-column prop="name" label="部门名称" min-width="190"><template #default="s">{{s.row.name}} <el-tag size="small" effect="plain" round>{{levelNames[s.row.level]}}</el-tag></template></el-table-column>
         <el-table-column prop="code" label="编码" width="120"/>
+        <el-table-column label="业务类型" width="100"><template #default="s"><el-tag :type="({PURCHASE:'warning',SALES:'success',WAREHOUSE:'primary',GENERAL:'info'} as any)[s.row.biz_type]||'info'" effect="light" round>{{bizNames[s.row.biz_type]||'综合/行政'}}</el-tag></template></el-table-column>
         <el-table-column prop="manager_name" label="负责人" width="110"><template #default="s">{{s.row.manager_name||'未知用户'}}</template></el-table-column>
         <el-table-column label="直属人数" width="95"><template #default="s"><el-tag :type="s.row.member_count?'primary':'info'" effect="light" round>{{s.row.member_count?s.row.member_count+' 人':'空部门'}}</el-tag></template></el-table-column>
         <el-table-column label="状态" width="85"><template #default="s"><el-tag effect="light" round class="record-status" :class="Number(s.row.status)?'record-status-active':'record-status-inactive'">{{Number(s.row.status)?'启用':'停用'}}</el-tag></template></el-table-column>
@@ -73,6 +75,7 @@ onMounted(load)
       <el-form-item label="部门名称" required><el-input v-model="form.name" maxlength="60" placeholder="请输入部门名称"/></el-form-item>
       <el-form-item label="部门负责人" required><el-select v-model="form.managerId" style="width:100%" placeholder="请选择负责人（经理）"><el-option v-for="c in candidates" :key="c.id" :label="c.name+(c.role==='ADMIN'?'（管理员暂代）':'')" :value="c.id"/></el-select></el-form-item>
       <p v-if="editing" class="form-tip">更换负责人时，请先选好接任的经理再保存；负责人本人调走或停用前必须先完成交接。</p>
+      <el-form-item label="业务类型"><el-select v-model="form.bizType" style="width:100%" :disabled="!!form.parentId||form.code==='DEFAULT'"><el-option v-for="(n,k) in bizNames" :key="k" :label="n" :value="k"/></el-select><div class="form-tip">决定本部门成员能使用的业务：采购部→采购管理，销售部→销售管理，仓储部→入库/出库/库存，综合/行政→无业务。下级部门自动继承上级。</div></el-form-item>
       <el-form-item label="排序"><el-input-number v-model="form.sortNo" :min="0" :max="9999"/></el-form-item>
       <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" maxlength="200" show-word-limit/></el-form-item>
       <el-form-item label="状态"><el-switch v-model="form.status" :disabled="form.code==='DEFAULT'" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="停用"/></el-form-item>
