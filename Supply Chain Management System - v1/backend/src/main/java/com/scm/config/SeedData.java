@@ -20,6 +20,7 @@ public class SeedData implements CommandLineRunner {
     ensureUserColumn("dept_id", "BIGINT NULL");
     ensureUserColumn("public_id", "VARCHAR(20) NULL");
     ensureUserColumn("job_title", "VARCHAR(50) NULL");
+    ensureUserColumn("remark", "VARCHAR(200) NULL");
     ensureUserColumn("session_id", "VARCHAR(40) NULL");
     ensureUserColumn("role_code", "VARCHAR(30) NULL");
     ensureUserColumn("public_id_key", "VARCHAR(20) NULL");
@@ -99,6 +100,10 @@ public class SeedData implements CommandLineRunner {
     ensureColumn("biz_order","expected_date","DATE NULL");
     ensureColumn("biz_order","close_reason","VARCHAR(200) NULL");
     ensureColumn("order_item","rejected_qty","DECIMAL(18,3) NOT NULL DEFAULT 0");
+    ensureColumn("product","spec","VARCHAR(100) NULL");
+    ensureColumn("warehouse","capacity","DECIMAL(18,3) NULL");
+    ensureColumn("warehouse","storage_type","VARCHAR(50) NULL");
+    ensureColumn("warehouse","builder","VARCHAR(100) NULL");
     ensureColumn("product","dept_id","BIGINT NULL");
     ensureColumn("partner","dept_id","BIGINT NULL");
     ensureColumn("warehouse","dept_id","BIGINT NULL");

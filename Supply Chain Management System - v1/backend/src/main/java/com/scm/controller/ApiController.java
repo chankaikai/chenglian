@@ -13,6 +13,7 @@ import com.scm.service.UserImportService;
 import com.scm.service.ShortcutService;
 import com.scm.service.CloudService;
 import com.scm.service.MasterImportService;
+import com.scm.service.TraceService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
@@ -45,14 +46,15 @@ public class ApiController {
   private final ChatService chat;
   private final CloudService cloud;
   private final MasterImportService masterImport;
+  private final TraceService traceService;
   private final MailService mail;
   private final RoleService roles;
   private final UserImportService userImport;
   private final ShortcutService shortcuts;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, RoleService roles, UserImportService userImport, ShortcutService shortcuts, CloudService cloud, MasterImportService masterImport, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.roles=roles; this.userImport=userImport; this.shortcuts=shortcuts; this.cloud=cloud; this.masterImport=masterImport; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, RoleService roles, UserImportService userImport, ShortcutService shortcuts, CloudService cloud, MasterImportService masterImport, TraceService traceService, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.roles=roles; this.userImport=userImport; this.shortcuts=shortcuts; this.cloud=cloud; this.masterImport=masterImport; this.traceService=traceService; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
@@ -138,7 +140,7 @@ public class ApiController {
   @DeleteMapping("/notifications/{id}") @PreAuthorize("@permissionService.has(authentication, 'notification:read')") public Map<String,Object> clearNotification(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { svc.clearNotification(u.id(),id); return ok(Map.of("ok",true)); }
   @DeleteMapping("/notifications") @PreAuthorize("@permissionService.has(authentication, 'notification:read')") public Map<String,Object> clearNotifications(@AuthenticationPrincipal SessionUser u) { svc.clearNotifications(u.id()); return ok(Map.of("ok",true)); }
   @PostMapping("/notifications/read-all") @PreAuthorize("@permissionService.has(authentication, 'notification:read')") public Map<String,Object> readAll(@AuthenticationPrincipal SessionUser u) { svc.readAll(u.id()); return ok(Map.of("ok",true)); }
-  @GetMapping("/reports/overview") @PreAuthorize("@permissionService.has(authentication, 'report:view')") public Map<String,Object> report(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String deptIds) { return ok(svc.report(u,parseIds(deptIds))); }
+  @GetMapping("/reports/overview") @PreAuthorize("@permissionService.has(authentication, 'report:view')") public Map<String,Object> report(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String deptIds,@RequestParam(required=false)Long warehouseId) { return ok(svc.report(u,parseIds(deptIds),warehouseId)); }
   private static List<Long> parseIds(String csv){if(csv==null||csv.isBlank())return null;List<Long> out=new ArrayList<>();for(String x:csv.split(","))if(!x.isBlank())out.add(Long.valueOf(x.trim()));return out;}
   @PostMapping("/export/{module}") public org.springframework.http.ResponseEntity<byte[]> exportModule(@AuthenticationPrincipal SessionUser u,@PathVariable String module,@RequestBody(required=false) Map<String,Object> b) {
     List<Long> ids=null;if(b!=null&&b.get("ids") instanceof List<?> xs){ids=new java.util.ArrayList<>();for(Object x:xs)ids.add(Long.valueOf(String.valueOf(x)));}
@@ -178,6 +180,7 @@ public class ApiController {
   @GetMapping("/permissions/roles/{role}") @PreAuthorize("hasRole('ADMIN') and @permissionService.has(authentication, 'user:assign_perm')") public Map<String,Object> rolePermissions(@PathVariable String role) { return ok(Map.of("role",role,"permissions",perms.rolePermissions(role))); }
   @PutMapping("/permissions/roles/{role}") public Map<String,Object> saveRolePermissions(@AuthenticationPrincipal SessionUser u,@PathVariable String role,@RequestBody Map<String,Object>b) { return ok(svc.saveRolePermissions(u,role,b)); }
   @GetMapping("/audit-logs") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> auditLogs(@RequestParam(required=false)String username,@RequestParam(required=false)String module,@RequestParam(required=false)String action,@RequestParam(required=false)String from,@RequestParam(required=false)String to,@RequestParam(required=false)String keyword,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int size) { return ok(svc.auditLogsPage(username,module,action,from,to,keyword,page,size)); }
+  @GetMapping("/audit-logs/{id}") @PreAuthorize("hasRole('ADMIN')") public Map<String,Object> auditLogDetail(@PathVariable long id) { return ok(svc.auditLogDetail(id)); }
   @GetMapping("/audit-logs/export") @PreAuthorize("@permissionService.has(authentication, 'log:export')") public org.springframework.http.ResponseEntity<byte[]> exportAuditLogs(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String username,@RequestParam(required=false)String module,@RequestParam(required=false)String action,@RequestParam(required=false)String from,@RequestParam(required=false)String to,@RequestParam(required=false)String keyword) {
     byte[] bytes=svc.exportAuditLogs(u,username,module,action,from,to,keyword);
     String name="操作日志_"+java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))+".xlsx";
@@ -272,6 +275,8 @@ public class ApiController {
   @PostMapping(value="/users/import",consumes="multipart/form-data") @PreAuthorize("@permissionService.has(authentication, 'user:import')") public Map<String,Object> importUsers(@AuthenticationPrincipal SessionUser u,@RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws IOException { return ok(userImport.importUsers(u,file)); }
 
   // ===== 基础资料批量导入（module: products / partners / warehouses；权限在服务内按 xxx:import 校验） =====
+  @GetMapping("/trace") public Map<String,Object> trace(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)Long warehouseId,@RequestParam(required=false)Long productId,@RequestParam(required=false)Long partnerId,@RequestParam(required=false)Long movementId,@RequestParam(defaultValue="20")int limit) { return ok(traceService.trace(u,warehouseId,productId,partnerId,movementId,limit)); }
+  @GetMapping("/org/overview") public Map<String,Object> orgOverview(@AuthenticationPrincipal SessionUser u) { if(!"ADMIN".equals(u.role()))throw new org.springframework.security.access.AccessDeniedException("forbidden"); return ok(svc.organizationStats()); }
   @GetMapping("/master/departments") public Map<String,Object> masterDepartments(@AuthenticationPrincipal SessionUser u) { return ok(masterImport.deptOptions(u)); }
   @GetMapping("/master/{module}/import/template") public org.springframework.http.ResponseEntity<byte[]> masterTemplate(@AuthenticationPrincipal SessionUser u,@PathVariable String module) throws IOException {
     String label=switch(module){case "products"->"商品";case "partners"->"合作伙伴";default->"仓库";};
