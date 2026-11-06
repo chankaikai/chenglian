@@ -314,6 +314,19 @@ public class DepartmentService {
     return Map.of("ok", true);
   }
 
+  /** 批量调动：逐个处理，成功的立即生效，失败的返回原因，不会因为个别人失败而整体回滚。 */
+  public Map<String, Object> moveMembers(SessionUser actor, List<Map<String, Object>> items, long toDeptId) {
+    if (items == null || items.isEmpty()) throw new IllegalArgumentException("请先选择要调动的人员");
+    if (items.size() > 200) throw new IllegalArgumentException("一次最多调动 200 人");
+    int moved = 0; List<Map<String, Object>> failed = new ArrayList<>();
+    for (Map<String, Object> it : items) {
+      long uid = Long.parseLong(String.valueOf(it.get("userId"))), from = Long.parseLong(String.valueOf(it.get("fromDeptId")));
+      try { moveMember(actor, uid, from, toDeptId); moved++; }
+      catch (RuntimeException e) { failed.add(Map.of("userId", uid, "name", personLabel(uid), "reason", String.valueOf(e.getMessage()))); }
+    }
+    return Map.of("ok", true, "moved", moved, "failed", failed);
+  }
+
   /** 当前负责人在移出、调走、停用、降级之前必须先把部门交给接任人。 */
   private void assertNotLeader(Map<String, Object> dept, long userId, String verb) {
     if (sameId(dept.get("manager_id"), userId)) throw new IllegalArgumentException("该人员是部门「" + dept.get("name") + "」的负责人，" + verb + "之前请先在部门编辑里指定接任负责人");

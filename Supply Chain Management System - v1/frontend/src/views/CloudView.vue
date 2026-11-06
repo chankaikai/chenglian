@@ -3,7 +3,8 @@ import { computed,onMounted,ref } from 'vue'
 import { api,http } from '../api/client'
 import { useAuth } from '../stores/auth'
 import { ElMessage,ElMessageBox } from 'element-plus'
-import { Folder,Search,Upload,FolderAdd } from '@element-plus/icons-vue'
+import { Folder,Search,Upload,FolderAdd,Grid,List,CopyDocument,Rank,Delete } from '@element-plus/icons-vue'
+import RowActions from '../components/cloud/RowActions.vue'
 import FilePreview from '../components/chat/FilePreview.vue'
 import CloudSaveDialog from '../components/chat/CloudSaveDialog.vue'
 import { extOf,fileBadge,previewKind } from '../utils/fileKind'
@@ -12,9 +13,14 @@ const auth=useAuth()
 const isAdmin=computed(()=>auth.user?.role==='ADMIN'&&auth.hasPermission('cloud:manage'))
 const tab=ref<'mine'|'admin'>('mine')
 const folderId=ref<number|null>(null),crumbs=ref<any[]>([]),folders=ref<any[]>([]),files=ref<any[]>([]),total=ref(0),page=ref(1),keyword=ref(''),loading=ref(false)
-const quota=ref(0),used=ref(0),available=ref(0),fileInput=ref<HTMLInputElement>(),selection=ref<any[]>([]),uploading=ref(false)
+const quota=ref(0),used=ref(0),available=ref(0),fileInput=ref<HTMLInputElement>(),picked=ref<Set<string>>(new Set()),uploading=ref(false),viewMode=ref<'grid'|'list'>((()=>{try{return localStorage.getItem('cloudView')==='list'?'list':'grid'}catch{return 'grid'}})())
 const rows=computed(()=>[...folders.value.map(f=>({...f,isFolder:true,key:'d'+f.id})),...files.value.map(f=>({...f,isFolder:false,key:'f'+f.id}))])
 function gb(n:number){const v=Number(n)||0;if(v>=1073741824)return (v/1073741824).toFixed(2)+' GB';if(v>=1048576)return (v/1048576).toFixed(1)+' MB';return Math.max(0,Math.round(v/1024))+' KB'}
+const selection=computed(()=>rows.value.filter(r=>picked.value.has(r.key)))
+function setView(v:any){try{localStorage.setItem('cloudView',v)}catch{}}
+function toggle(r:any,on?:boolean){const n=new Set(picked.value);const want=on===undefined?!n.has(r.key):on;if(want)n.add(r.key);else n.delete(r.key);picked.value=n}
+const allPicked=computed(()=>rows.value.length>0&&rows.value.every(r=>picked.value.has(r.key)))
+function toggleAll(){picked.value=allPicked.value?new Set():new Set(rows.value.map(r=>r.key))}
 const pct=computed(()=>quota.value?Math.min(100,Math.round(used.value*1000/quota.value)/10):0)
 function fmtDate(v:any){return String(v||'').replace('T',' ').slice(0,16)}
 
@@ -22,7 +28,7 @@ async function load(){
   loading.value=true
   try{
     const d:any=await api('get','/cloud/list',undefined,{folderId:folderId.value??undefined,keyword:keyword.value||undefined,page:page.value,size:50})
-    crumbs.value=d.breadcrumb;folders.value=d.folders;files.value=d.items;total.value=d.total;quota.value=d.quota;used.value=d.used;available.value=d.available;selection.value=[]
+    crumbs.value=d.breadcrumb;folders.value=d.folders;files.value=d.items;total.value=d.total;quota.value=d.quota;used.value=d.used;available.value=d.available;picked.value=new Set()
   }catch{}finally{loading.value=false}
 }
 function openFolder(id:number|null){folderId.value=id;keyword.value='';page.value=1;load()}
@@ -103,24 +109,30 @@ onMounted(load)
           <div class="cloud-crumb"><a @click="openFolder(null)">全部文件</a><template v-for="c in crumbs" :key="c.id"><span>/</span><a @click="openFolder(c.id)">{{c.name}}</a></template></div>
           <span style="flex:1"></span>
           <el-input v-model="keyword" clearable placeholder="搜索文件或文件夹" :prefix-icon="Search" style="width:220px" @input="onSearch"/>
+          <el-radio-group v-model="viewMode" size="default" @change="setView"><el-radio-button value="grid"><el-icon><Grid/></el-icon></el-radio-button><el-radio-button value="list"><el-icon><List/></el-icon></el-radio-button></el-radio-group>
           <el-button type="primary" :icon="Upload" :loading="uploading" @click="fileInput?.click()">上传文件</el-button>
           <el-button :icon="FolderAdd" @click="newFolder">新建文件夹</el-button>
           <input ref="fileInput" type="file" multiple hidden @change="onUpload"/>
         </div>
-        <div v-if="selection.length" class="cloud-batch"><span>已选 {{selection.length}} 项</span><el-button size="small" @click="openPicker('copy',selection)">复制到</el-button><el-button size="small" @click="openPicker('move',selection)">移动到</el-button><el-button size="small" type="danger" plain @click="remove(selection)">删除</el-button></div>
-        <el-table v-loading="loading" :data="rows" row-key="key" class="glass-table" empty-text="这里还没有文件" @selection-change="(v:any[])=>selection=v" @row-dblclick="openRow">
-          <el-table-column type="selection" width="44"/>
+        <div v-if="selection.length" class="cloud-batch"><span>已选 {{selection.length}} 项</span><el-button size="small" round :icon="CopyDocument" @click="openPicker('copy',selection)">复制到</el-button><el-button size="small" round :icon="Rank" @click="openPicker('move',selection)">移动到</el-button><el-button size="small" round type="danger" plain :icon="Delete" @click="remove(selection)">删除</el-button><el-button size="small" round text @click="picked=new Set()">取消选择</el-button></div>
+        <div v-if="viewMode==='grid'" v-loading="loading" class="cloud-grid">
+          <div v-for="row in rows" :key="row.key" class="cloud-card" :class="{picked:picked.has(row.key)}" @click="openRow(row)">
+            <el-checkbox class="cc-check" :model-value="picked.has(row.key)" @click.stop @change="(v:any)=>toggle(row,!!v)"/>
+            <div class="cc-icon"><el-icon v-if="row.isFolder" :size="46" color="#f0b429"><Folder/></el-icon><span v-else class="file-badge cc-badge" :style="{background:fileBadge(row.ext||'').color}">{{fileBadge(row.ext||'').label}}</span></div>
+            <div class="cc-name" :title="row.name">{{row.name}}</div>
+            <div class="cc-meta">{{row.isFolder?(row.fileCount!=null?row.fileCount+' 个文件':'文件夹'):gb(row.size)}}<template v-if="row.sourceConvId"> · 来自聊天</template></div>
+            <RowActions class="cc-actions" :is-folder="row.isFolder" :can-preview="!row.isFolder&&previewKind(extOf(row.name))!=='none'" @preview="preview(row)" @download="download(row)" @rename="rename(row)" @copy="openPicker('copy',[row])" @move="openPicker('move',[row])" @remove="remove([row])"/>
+          </div>
+          <div v-if="!rows.length&&!loading" class="cloud-empty">这里还没有文件</div>
+        </div>
+        <el-table v-else v-loading="loading" :data="rows" row-key="key" class="glass-table" empty-text="这里还没有文件" @row-dblclick="openRow">
+          <el-table-column width="44"><template #header><el-checkbox :model-value="allPicked" @change="toggleAll"/></template><template #default="{row}"><el-checkbox :model-value="picked.has(row.key)" @change="(v:any)=>toggle(row,!!v)"/></template></el-table-column>
           <el-table-column label="名称" min-width="260"><template #default="{row}">
             <div class="cloud-name" @click="openRow(row)"><el-icon v-if="row.isFolder" :size="26" color="#f0b429"><Folder/></el-icon><span v-else class="file-badge" :style="{background:fileBadge(row.ext||'').color}">{{fileBadge(row.ext||'').label}}</span><span>{{row.name}}</span><el-tag v-if="row.sourceConvId" size="small" effect="plain" type="info">来自聊天</el-tag></div></template></el-table-column>
           <el-table-column label="大小" width="110"><template #default="{row}">{{row.isFolder?(row.fileCount!=null?row.fileCount+' 个文件':'—'):gb(row.size)}}</template></el-table-column>
           <el-table-column label="时间" width="150"><template #default="{row}">{{fmtDate(row.createdAt)}}</template></el-table-column>
-          <el-table-column label="操作" width="260"><template #default="{row}">
-            <el-button v-if="!row.isFolder" text type="primary" size="small" @click="preview(row)">{{previewKind(extOf(row.name))==='none'?'下载':'预览'}}</el-button>
-            <el-button v-if="!row.isFolder&&previewKind(extOf(row.name))!=='none'" text type="primary" size="small" @click="download(row)">下载</el-button>
-            <el-button text type="primary" size="small" @click="rename(row)">重命名</el-button>
-            <el-button v-if="!row.isFolder" text type="primary" size="small" @click="openPicker('copy',[row])">复制</el-button>
-            <el-button text type="primary" size="small" @click="openPicker('move',[row])">移动</el-button>
-            <el-button text type="danger" size="small" @click="remove([row])">删除</el-button></template></el-table-column>
+          <el-table-column label="操作" width="230"><template #default="{row}">
+            <RowActions :is-folder="row.isFolder" :can-preview="!row.isFolder&&previewKind(extOf(row.name))!=='none'" @preview="preview(row)" @download="download(row)" @rename="rename(row)" @copy="openPicker('copy',[row])" @move="openPicker('move',[row])" @remove="remove([row])"/></template></el-table-column>
         </el-table>
         <el-pagination v-model:current-page="page" :page-size="50" :total="total" layout="total, prev, pager, next" background style="margin-top:14px;justify-content:flex-end" @current-change="load"/>
       </div>
@@ -146,5 +158,15 @@ onMounted(load)
 .cloud-quota{margin-bottom:14px}.cloud-quota-text{margin-bottom:8px;font-size:14px}
 .cloud-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cloud-crumb{display:flex;gap:6px;align-items:center;font-size:14px}.cloud-crumb a{cursor:pointer;color:#536dfe}.cloud-crumb span{color:#a0a9bd}
 .cloud-batch{display:flex;gap:8px;align-items:center;margin-bottom:10px;padding:8px 12px;background:#eef1ff;border-radius:10px;font-size:13px}
+.cloud-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px;min-height:120px}
+.cloud-card{position:relative;border:1px solid #e8ecf5;border-radius:14px;padding:16px 12px 12px;background:#fff;text-align:center;cursor:pointer;transition:all .15s}
+.cloud-card:hover{box-shadow:0 8px 22px rgba(70,90,160,.14);transform:translateY(-2px);border-color:#d3dbf6}.cloud-card.picked{border-color:#536dfe;background:#f4f6ff}
+.cc-check{position:absolute;left:10px;top:6px;opacity:0;transition:opacity .15s}.cloud-card:hover .cc-check,.cloud-card.picked .cc-check{opacity:1}
+.cc-icon{height:56px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}.cc-badge{width:40px;height:46px;font-size:11px;border-radius:8px}
+.cc-name{font-size:13px;font-weight:600;color:#2a3553;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-meta{font-size:11px;color:#98a3bb;margin:3px 0 10px}
+.cc-actions{opacity:0;transition:opacity .15s;justify-content:center;flex-wrap:wrap}.cloud-card:hover .cc-actions{opacity:1}
+@media(hover:none){.cc-actions,.cc-check{opacity:1}}
+.cloud-empty{grid-column:1/-1;text-align:center;color:#98a3bb;padding:40px 0}
+.file-badge{border-radius:6px;color:#fff;font-weight:700;display:grid;place-items:center;flex:none}
 .cloud-name{display:flex;gap:10px;align-items:center;cursor:pointer}.cloud-name .file-badge{width:28px;height:32px;font-size:9px}
 </style>
