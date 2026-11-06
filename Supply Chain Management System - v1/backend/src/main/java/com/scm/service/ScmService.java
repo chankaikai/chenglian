@@ -268,8 +268,25 @@ public class ScmService {
     m.put("logins7d",db.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action='LOGIN_SUCCESS' AND created_at>=DATE_SUB(NOW(),INTERVAL 7 DAY)",Integer.class));
     return m;
   }
-  public Map<String,Object> report(){return Map.of("organization",organizationStats(),"overview",dashboard().get("metrics"),"byWarehouse",db.queryForList("SELECT w.id warehouse_id,w.name warehouse,COALESCE(SUM(b.quantity),0) quantity,COALESCE(SUM(b.quantity*p.purchase_price),0) amount FROM warehouse w LEFT JOIN inventory_balance b ON b.warehouse_id=w.id LEFT JOIN product p ON p.id=b.product_id GROUP BY w.id"),"byProduct",db.queryForList("SELECT p.code,p.name,p.unit,COALESCE(SUM(b.quantity),0) quantity,p.safety_stock,COALESCE(SUM(b.quantity*p.purchase_price),0) amount FROM product p LEFT JOIN inventory_balance b ON b.product_id=p.id GROUP BY p.id ORDER BY quantity DESC"));}
-  public List<Map<String,Object>> reportRows(String keyword,Long warehouseId){String pattern=keyword==null||keyword.isBlank()?null:"%"+keyword.trim()+"%";return db.queryForList("SELECT p.code,p.name,p.unit,COALESCE(SUM(b.quantity),0) quantity,p.safety_stock,COALESCE(SUM(b.quantity*p.purchase_price),0) amount FROM product p LEFT JOIN inventory_balance b ON b.product_id=p.id LEFT JOIN warehouse w ON w.id=b.warehouse_id WHERE (? IS NULL OR p.code LIKE ? OR p.name LIKE ?) AND (? IS NULL OR w.id=?) GROUP BY p.id ORDER BY quantity DESC",pattern,pattern,pattern,warehouseId,warehouseId);}
+  private static String inList(Collection<Long> ids){return ids.isEmpty()?"-1":String.join(",",ids.stream().map(String::valueOf).toList());}
+  /** 报表：非管理员只看公共资料和本业务单元的资料；管理员可以指定若干部门（含下级），不指定为全部。 */
+  public Map<String,Object> report(SessionUser u,List<Long> deptIds){
+    boolean pick="ADMIN".equals(u.role())&&deptIds!=null&&!deptIds.isEmpty();
+    String wf=orgScope.filterSql(u,"w.dept_id")+(pick?" AND w.dept_id IN ("+inList(orgScope.subtreeOf(deptIds))+")":"");
+    Map<String,Object> result=new LinkedHashMap<>();
+    if("ADMIN".equals(u.role()))result.put("organization",organizationStats());
+    result.put("overview",dashboard().get("metrics"));
+    result.put("byWarehouse",db.queryForList("SELECT w.id warehouse_id,w.name warehouse,(SELECT d.name FROM department d WHERE d.id=w.dept_id) dept_name,COALESCE(SUM(b.quantity),0) quantity,COALESCE(SUM(b.quantity*p.purchase_price),0) amount FROM warehouse w LEFT JOIN inventory_balance b ON b.warehouse_id=w.id LEFT JOIN product p ON p.id=b.product_id WHERE 1=1"+wf+" GROUP BY w.id"));
+    result.put("byProduct",reportRows(u,null,null,deptIds));
+    return result;
+  }
+  public List<Map<String,Object>> reportRows(SessionUser u,String keyword,Long warehouseId,List<Long> deptIds){
+    boolean pick="ADMIN".equals(u.role())&&deptIds!=null&&!deptIds.isEmpty();
+    String pattern=keyword==null||keyword.isBlank()?null:"%"+keyword.trim()+"%";
+    String pf=orgScope.filterSql(u,"p.dept_id")+(pick?" AND p.dept_id IN ("+inList(orgScope.subtreeOf(deptIds))+")":"");
+    String sql="SELECT p.code,p.name,p.unit,(SELECT d.name FROM department d WHERE d.id=p.dept_id) dept_name,COALESCE(SUM(b.quantity),0) quantity,p.safety_stock,COALESCE(SUM(b.quantity*p.purchase_price),0) amount FROM product p LEFT JOIN inventory_balance b ON b.product_id=p.id AND b.warehouse_id IN (SELECT t.id FROM warehouse t WHERE 1=1"+orgScope.filterSql(u,"t.dept_id")+") LEFT JOIN warehouse w ON w.id=b.warehouse_id WHERE (? IS NULL OR p.code LIKE ? OR p.name LIKE ?) AND (? IS NULL OR w.id=?)"+pf+" GROUP BY p.id ORDER BY quantity DESC";
+    return db.queryForList(sql,pattern,pattern,pattern,warehouseId,warehouseId);
+  }
   private long lng(Object x){if(x==null)throw new IllegalArgumentException("缺少必填字段");return Long.parseLong(x.toString());}
   private BigDecimal bd(Object x){if(x==null)throw new IllegalArgumentException("缺少数量或价格");return new BigDecimal(x.toString());}
   private Date dateOrNull(Object x){return x==null||x.toString().isBlank()?null:Date.valueOf(LocalDate.parse(x.toString()));}

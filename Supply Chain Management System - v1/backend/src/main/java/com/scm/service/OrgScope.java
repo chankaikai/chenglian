@@ -51,6 +51,12 @@ public class OrgScope {
     for (Long id : p.keySet()) if (roots.contains(rootOf(id, p))) out.add(id);
     return out;
   }
+  /** 给定部门及其全部下级。 */
+  public Set<Long> subtreeOf(Collection<Long> deptIds) {
+    Map<Long, Long> p = parents(); Set<Long> out = new HashSet<>();
+    for (Long id : p.keySet()) { long cur = id; int g = 0; while (g++ < 10) { if (deptIds.contains(cur)) { out.add(id); break; } Long up = p.get(cur); if (up == null) break; cur = up; } }
+    return out;
+  }
   public boolean isAdmin(SessionUser u) { return "ADMIN".equals(u.role()); }
   /** 资料对该用户可见：管理员全部；公共资料全部；否则必须与用户同属一个一级部门。 */
   public boolean canSee(SessionUser u, Object deptId) {
