@@ -15,6 +15,10 @@ spring:
       schema-locations: classpath:schema.sql
       data-locations: classpath:data.sql
       continue-on-error: false
+  servlet:
+    multipart:
+      max-file-size: 31MB
+      max-request-size: 32MB
   jackson:
     time-zone: Asia/Shanghai
     default-property-inclusion: non_null
@@ -22,5 +26,6 @@ mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
 scm:
+  data-dir: ${SCM_DATA_DIR:./data}
   jwt-secret: ${SCM_JWT_SECRET:scm-demo-signing-key-change-this-to-a-long-random-secret-2026}
   jwt-hours: 12

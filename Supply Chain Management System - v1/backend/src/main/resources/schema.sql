@@ -18,6 +18,15 @@ CREATE TABLE IF NOT EXISTS master_data_change_request (id BIGINT PRIMARY KEY AUT
 CREATE TABLE IF NOT EXISTS notification (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, title VARCHAR(100) NOT NULL, content VARCHAR(500), type VARCHAR(30), ref_id BIGINT, is_read TINYINT DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX idx_user_read(user_id,is_read));
 CREATE TABLE IF NOT EXISTS audit_log (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT, action VARCHAR(50), resource VARCHAR(50), resource_id BIGINT, detail TEXT, ip VARCHAR(50), created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS idempotency_record (request_key VARCHAR(120) PRIMARY KEY, user_id BIGINT NOT NULL, operation VARCHAR(30) NOT NULL, order_id BIGINT NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, INDEX idx_idempotency_order(order_id));
+CREATE TABLE IF NOT EXISTS stock_reservation (id BIGINT PRIMARY KEY AUTO_INCREMENT, order_id BIGINT NOT NULL, warehouse_id BIGINT NOT NULL, product_id BIGINT NOT NULL, quantity DECIMAL(18,3) NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'ACTIVE', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, released_at DATETIME NULL, INDEX idx_reservation_stock(warehouse_id,product_id,status), INDEX idx_reservation_order(order_id,status));
+
+CREATE TABLE IF NOT EXISTS department (id BIGINT PRIMARY KEY AUTO_INCREMENT, code VARCHAR(30) NOT NULL UNIQUE, name VARCHAR(60) NOT NULL, parent_id BIGINT NULL, sort_no INT NOT NULL DEFAULT 0, remark VARCHAR(200) NULL, status TINYINT NOT NULL DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, INDEX idx_department_parent(parent_id));
+
+CREATE TABLE IF NOT EXISTS login_attempt (username_key VARCHAR(100) NOT NULL, ip VARCHAR(50) NOT NULL, fail_count INT NOT NULL DEFAULT 0, locked_until DATETIME NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY(username_key,ip));
+
+CREATE TABLE IF NOT EXISTS user_department (user_id BIGINT NOT NULL, dept_id BIGINT NOT NULL, joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,dept_id), INDEX idx_user_department_dept(dept_id));
+
+CREATE TABLE IF NOT EXISTS user_public_id_history (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, old_public_id VARCHAR(20) NULL, new_public_id VARCHAR(20) NOT NULL, changed_by BIGINT NULL, changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, frozen_until DATETIME NOT NULL, INDEX idx_pid_history_user(user_id), INDEX idx_pid_history_old(old_public_id,frozen_until));
 
 INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES
 ('user:view','系统与用户','查看用户列表'),('user:create','系统与用户','创建用户'),('user:edit','系统与用户','编辑用户'),('user:disable','系统与用户','启用/禁用用户'),('user:reset_pwd','系统与用户','重置密码'),('user:assign_role','系统与用户','分配角色'),('user:assign_perm','系统与用户','分配细粒度权限'),
@@ -29,4 +38,33 @@ INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUE
 ('approval:view','审批','查看审批'),('approval:approve','审批','批准'),('approval:reject','审批','驳回'),('audit:view','系统与用户','查看操作日志'),('audit:export','系统与用户','导出操作日志'),
 ('inventory:view','库存','查看库存'),('inventory:movement','库存','查看库存流水'),('inventory:warning','库存','查看库存预警'),
 ('notification:view','通知与报表','查看通知'),('notification:read','通知与报表','处理通知'),('report:view','通知与报表','查看报表'),('report:export','通知与报表','导出报表'),('dashboard:view','工作台','查看工作台');
+INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('department:view','系统与用户','查看部门'),('department:create','系统与用户','创建部门'),('department:edit','系统与用户','编辑部门'),('department:delete','系统与用户','删除部门');
+INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('purchase:export','采购','导出采购订单'),('sale:export','销售','导出销售订单'),('inventory:export','库存','导出库存'),('log:export','系统与用户','导出操作日志'),('purchase:approve','审批','批准采购订单'),('sale:approve','审批','批准销售订单'),('master_data:approve','审批','批准资料变更'),('department:member_add','系统与用户','部门增加人员'),('department:member_edit','系统与用户','部门编辑人员'),('department:member_move','系统与用户','部门调动人员'),('department:member_remove','系统与用户','部门移出人员'),('chat:view','群组空间','查看群组空间'),('chat:send','群组空间','发送消息'),('chat:download','群组空间','下载聊天文件'),('chat:favorite','群组空间','收藏聊天内容');
 
+-- ===== 群组空间（chat）=====
+CREATE TABLE IF NOT EXISTS chat_conversation (id BIGINT PRIMARY KEY AUTO_INCREMENT, conv_type VARCHAR(10) NOT NULL, dept_id BIGINT NULL, direct_key VARCHAR(50) NULL, last_message_id BIGINT NULL, last_message_at DATETIME NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uk_chat_conv_dept(dept_id), UNIQUE KEY uk_chat_conv_direct(direct_key));
+CREATE TABLE IF NOT EXISTS chat_member (conversation_id BIGINT NOT NULL, user_id BIGINT NOT NULL, joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, first_visible_id BIGINT NOT NULL DEFAULT 0, last_read_id BIGINT NOT NULL DEFAULT 0, left_at DATETIME NULL, PRIMARY KEY(conversation_id,user_id), INDEX idx_chat_member_user(user_id,left_at));
+CREATE TABLE IF NOT EXISTS chat_file (id BIGINT PRIMARY KEY AUTO_INCREMENT, sha256 CHAR(64) NOT NULL, file_path VARCHAR(300) NOT NULL, thumb_path VARCHAR(300) NULL, ext VARCHAR(10) NOT NULL, mime VARCHAR(100) NOT NULL, size_bytes BIGINT NOT NULL, ref_count INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uk_chat_file_sha(sha256));
+CREATE TABLE IF NOT EXISTS chat_message (id BIGINT PRIMARY KEY AUTO_INCREMENT, conversation_id BIGINT NOT NULL, sender_id BIGINT NULL, msg_type VARCHAR(10) NOT NULL, content TEXT NULL, file_id BIGINT NULL, client_msg_id VARCHAR(50) NULL, status VARCHAR(12) NOT NULL DEFAULT 'NORMAL', created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uk_chat_msg_client(sender_id,client_msg_id), INDEX idx_chat_msg_conv(conversation_id,id));
+CREATE TABLE IF NOT EXISTS chat_favorite (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, message_id BIGINT NOT NULL, fav_type VARCHAR(10) NOT NULL, title VARCHAR(200) NOT NULL, snapshot TEXT NULL, file_id BIGINT NULL, source_name VARCHAR(100) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uk_chat_fav(user_id,message_id), INDEX idx_chat_fav_user(user_id,id));
+CREATE TABLE IF NOT EXISTS chat_draft (user_id BIGINT NOT NULL, conversation_id BIGINT NOT NULL, content TEXT NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY(user_id,conversation_id));
+
+-- ===== 站内信 =====
+CREATE TABLE IF NOT EXISTS mail_message (id BIGINT PRIMARY KEY AUTO_INCREMENT, thread_id BIGINT NULL, parent_id BIGINT NULL, sender_id BIGINT NOT NULL, subject VARCHAR(120) NOT NULL, body TEXT NOT NULL, scope_type VARCHAR(10) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_mail_sender(sender_id,id), INDEX idx_mail_thread(thread_id,id));
+CREATE TABLE IF NOT EXISTS mail_recipient (message_id BIGINT NOT NULL, user_id BIGINT NOT NULL, read_at DATETIME NULL, PRIMARY KEY(message_id,user_id), INDEX idx_mail_rcpt_user(user_id,message_id));
+CREATE TABLE IF NOT EXISTS mail_attachment (id BIGINT PRIMARY KEY AUTO_INCREMENT, message_id BIGINT NOT NULL, file_id BIGINT NOT NULL, file_name VARCHAR(150) NOT NULL, size_bytes BIGINT NOT NULL, INDEX idx_mail_att_msg(message_id));
+INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('mail:view','站内信','查看站内信'),('mail:send','站内信','发送站内信'),('mail:reply','站内信','回复站内信');
+
+-- ===== 角色管理 =====
+CREATE TABLE IF NOT EXISTS sys_role (id BIGINT PRIMARY KEY AUTO_INCREMENT, code VARCHAR(30) NOT NULL UNIQUE, name VARCHAR(50) NOT NULL, base_role VARCHAR(10) NOT NULL, builtin TINYINT NOT NULL DEFAULT 0, status TINYINT NOT NULL DEFAULT 1, remark VARCHAR(200) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);
+INSERT IGNORE INTO sys_role(code,name,base_role,builtin,remark) VALUES ('ADMIN','系统管理员','ADMIN',1,'拥有全部权限'),('MANAGER','运营经理','MANAGER',1,'负责部门管理与审批复核'),('OPERATOR','业务专员','OPERATOR',1,'处理日常业务');
+INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('user:import','系统与用户','批量导入用户');
+
+-- ===== 工作台快捷方式（每人自己的） =====
+CREATE TABLE IF NOT EXISTS user_shortcut (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, label VARCHAR(30) NOT NULL, path VARCHAR(80) NOT NULL, color VARCHAR(9) NULL, sort_no INT NOT NULL DEFAULT 0, INDEX idx_user_shortcut(user_id,sort_no));
+CREATE TABLE IF NOT EXISTS chat_message_hidden (user_id BIGINT NOT NULL, message_id BIGINT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,message_id));
+CREATE TABLE IF NOT EXISTS chat_mute (conversation_id BIGINT NOT NULL, user_id BIGINT NOT NULL, muted_by BIGINT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(conversation_id,user_id));
+CREATE TABLE IF NOT EXISTS cloud_folder (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, parent_id BIGINT NULL, name VARCHAR(100) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_cloud_folder_user(user_id,parent_id));
+CREATE TABLE IF NOT EXISTS cloud_file (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, folder_id BIGINT NULL, name VARCHAR(150) NOT NULL, ext VARCHAR(10) NOT NULL, size_bytes BIGINT NOT NULL, chat_file_id BIGINT NOT NULL, source_conv_id BIGINT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_cloud_file_user(user_id,folder_id), INDEX idx_cloud_file_source(user_id,source_conv_id));
+CREATE TABLE IF NOT EXISTS cloud_quota (user_id BIGINT PRIMARY KEY, quota_bytes BIGINT NOT NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP);
+INSERT IGNORE INTO permission(permission_code,module_name,permission_name) VALUES ('cloud:view','云上云','使用云上云'),('cloud:manage','云上云','管理用户云空间配额');

@@ -30,9 +30,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     String header = request.getHeader("Authorization");
     if (header != null && header.startsWith("Bearer ")) {
       try {
-        long id = Long.parseLong(Jwts.parser().verifyWith(Keys.hmacShaKeyFor(key)).build().parseSignedClaims(header.substring(7)).getPayload().getSubject());
-        SessionUser user = service.activeUser(id);
-        if (user != null) {
+        io.jsonwebtoken.Claims claims = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(key)).build().parseSignedClaims(header.substring(7)).getPayload();
+        long id = Long.parseLong(claims.getSubject());
+        Number tv = claims.get("tv", Number.class);
+        ScmService.AuthInfo info = service.authInfo(id);
+        SessionUser user = info == null ? null : info.user();
+        if (user != null && (tv == null ? 0 : tv.intValue()) == info.tv()) {
+          String sid = claims.get("sid", String.class), current = info.sid();
+          if (current != null && !current.equals(sid)) {
+            SecurityContextHolder.clearContext();
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json;charset=UTF-8");
+            new com.fasterxml.jackson.databind.ObjectMapper().writeValue(response.getOutputStream(), Map.of("code","SESSION_REPLACED","message","您的账号已在其他地方登录，当前登录已失效。如果不是您本人操作，请尽快修改密码。","fieldErrors",Map.of()));
+            return;
+          }
           SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user, null, java.util.List.of(new SimpleGrantedAuthority("ROLE_" + user.role()))));
           String path = request.getRequestURI();
           if (user.mustChangePassword() && !path.endsWith("/auth/me") && !path.endsWith("/auth/change-password")) {

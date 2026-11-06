@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted,ref } from 'vue'
+import { useRoute,useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
 import { ElMessage } from 'element-plus'
 import { Lock,User,ArrowRight,Connection,ShoppingCart,Box,Van } from '@element-plus/icons-vue'
-const router=useRouter(),auth=useAuth(),loading=ref(false),username=ref(''),password=ref('')
+const route=useRoute(),router=useRouter(),auth=useAuth(),loading=ref(false),username=ref(''),password=ref('')
 const scene=ref<HTMLElement>()
 const demos=[{name:'管理员',user:'admin',pass:'Admin@123',tag:'全域管理',tone:'violet'},{name:'运营经理',user:'manager',pass:'Manager@123',tag:'审核决策',tone:'blue'},{name:'业务专员',user:'operator',pass:'Operator@123',tag:'业务执行',tone:'cyan'}]
+onMounted(()=>{if(route.query.locked)ElMessage.warning({message:'系统处于锁定状态时页面被刷新，为了保护账号安全，请重新登录',duration:6000})})
 function fill(d:any){username.value=d.user;password.value=d.pass}
 function moveScene(event:PointerEvent){if(!scene.value||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const rect=scene.value.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width-.5,y=(event.clientY-rect.top)/rect.height-.5;scene.value.style.setProperty('--parallax-near-x',`${(x*7).toFixed(1)}px`);scene.value.style.setProperty('--parallax-near-y',`${(y*5).toFixed(1)}px`);scene.value.style.setProperty('--parallax-far-x',`${(x*-4).toFixed(1)}px`);scene.value.style.setProperty('--parallax-far-y',`${(y*-3).toFixed(1)}px`)}
 function resetScene(){if(!scene.value)return;scene.value.style.setProperty('--parallax-near-x','0px');scene.value.style.setProperty('--parallax-near-y','0px');scene.value.style.setProperty('--parallax-far-x','0px');scene.value.style.setProperty('--parallax-far-y','0px')}
@@ -36,7 +37,7 @@ async function submit(){if(!username.value||!password.value){ElMessage.warning('
         <div class="welcome-stats"><div><b>01</b><span>统一业务视图</span></div><i></i><div><b>02</b><span>全程库存追溯</span></div><i></i><div><b>03</b><span>智能协同决策</span></div></div>
       </section>
       <section class="login-card glass-panel"><div class="login-card-glow"></div><div class="login-card-content"><div class="login-heading"><div class="login-icon"><el-icon><Connection/></el-icon></div><span class="login-kicker">SECURE WORKSPACE</span><h2>欢迎回来</h2><p>登录您的协同工作空间</p></div>
-        <el-form class="login-form" @submit.prevent="submit"><label>账号</label><el-input v-model="username" size="large" placeholder="请输入用户名" autocomplete="username"><template #prefix><el-icon><User/></el-icon></template></el-input><label>密码</label><el-input v-model="password" size="large" type="password" show-password placeholder="请输入密码" autocomplete="current-password" @keyup.enter="submit"><template #prefix><el-icon><Lock/></el-icon></template></el-input><el-button class="login-submit" type="primary" size="large" :loading="loading" @click="submit">进入工作台 <el-icon><ArrowRight/></el-icon></el-button></el-form>
+        <el-form class="login-form" @submit.prevent="submit"><label>账号</label><el-input v-model="username" size="large" placeholder="用户名 / 手机号 / 个人 ID" autocomplete="username"><template #prefix><el-icon><User/></el-icon></template></el-input><label>密码</label><el-input v-model="password" size="large" type="password" show-password placeholder="请输入密码" autocomplete="current-password" @keyup.enter="submit"><template #prefix><el-icon><Lock/></el-icon></template></el-input><el-button class="login-submit" type="primary" size="large" :loading="loading" @click="submit">进入工作台 <el-icon><ArrowRight/></el-icon></el-button></el-form>
         <div class="demo-separator"><span></span>演示账号快捷填充<span></span></div><div class="demo-users"><button v-for="d in demos" :key="d.user" :class="'demo-'+d.tone" @click="fill(d)"><span class="demo-avatar">{{d.name.slice(0,1)}}</span><span><b>{{d.name}}</b><small>{{d.tag}}</small></span><el-icon><ArrowRight/></el-icon></button></div>
         <div class="login-foot"><el-icon><Lock/></el-icon>加密连接 · 权限按角色动态分配</div>
       </div></section>

@@ -9,8 +9,9 @@ services:
       MYSQL_USER: scm
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-scm123456}
       TZ: Asia/Shanghai
+    # 只绑定本机回环地址，并改用 13306，避免与本机已安装的 MySQL（3306）冲突。
     ports:
-      - "3306:3306"
+      - "127.0.0.1:13306:3306"
     volumes:
       - scm_mysql_data:/var/lib/mysql
     command: ["mysqld", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--default-time-zone=+08:00"]
@@ -32,9 +33,16 @@ services:
       SPRING_DATASOURCE_USERNAME: scm
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-scm123456}
       SCM_JWT_SECRET: ${SCM_JWT_SECRET:-scm-demo-signing-key-change-this-before-production-2026}
+      SCM_DATA_DIR: /data
       TZ: Asia/Shanghai
-    ports:
-      - "8081:8081"
+    # 聊天文件保存在命名卷 scm_data（容器内 /data/chat-files）
+    volumes:
+      - scm_data:/data
+    # 后端只在容器网络内部提供服务，由 web 容器里的 Nginx 转发 /api 请求。
+    # 不再向宿主机发布 8081 端口，既避免与 Windows 保留端口冲突，也避免客户端绕过 Nginx 伪造 X-Real-IP。
+    # 如需本机调试后端，可临时加上 ports: ["18081:8081"]。
+    expose:
+      - "8081"
     depends_on:
       mysql:
         condition: service_healthy
@@ -46,9 +54,11 @@ services:
     container_name: scm-web
     restart: unless-stopped
     ports:
-      - "8080:80"
+      # Windows 可能把 8080 划为保留端口，默认改用 18080，可通过环境变量 WEB_PORT 修改。
+      - "${WEB_PORT:-18080}:80"
     depends_on:
       - api
 
 volumes:
   scm_mysql_data:
+  scm_data:
