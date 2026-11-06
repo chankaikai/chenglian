@@ -11,6 +11,7 @@ import com.scm.service.MailService;
 import com.scm.service.RoleService;
 import com.scm.service.UserImportService;
 import com.scm.service.ShortcutService;
+import com.scm.service.CloudService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
