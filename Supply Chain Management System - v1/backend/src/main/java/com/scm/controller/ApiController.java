@@ -12,6 +12,7 @@ import com.scm.service.RoleService;
 import com.scm.service.UserImportService;
 import com.scm.service.ShortcutService;
 import com.scm.service.CloudService;
+import com.scm.service.MasterImportService;
 import com.scm.service.ExportService;
 import com.scm.service.ExcelExporter;
 import com.scm.service.MasterDataChangeService;
@@ -43,14 +44,15 @@ public class ApiController {
   private final BatchApprovalService batch;
   private final ChatService chat;
   private final CloudService cloud;
+  private final MasterImportService masterImport;
   private final MailService mail;
   private final RoleService roles;
   private final UserImportService userImport;
   private final ShortcutService shortcuts;
   private final byte[] key;
   private final long hours;
-  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, RoleService roles, UserImportService userImport, ShortcutService shortcuts, CloudService cloud, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
-    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.roles=roles; this.userImport=userImport; this.shortcuts=shortcuts; this.cloud=cloud; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
+  public ApiController(ScmService svc, MasterDataChangeService masterDataChanges, PermissionService perms, DepartmentService departments, ExportService exports, PublicIdService publicIds, BatchApprovalService batch, ChatService chat, MailService mail, RoleService roles, UserImportService userImport, ShortcutService shortcuts, CloudService cloud, MasterImportService masterImport, @Value("${scm.jwt-secret}") String secret, @Value("${scm.jwt-hours}") long hours) throws Exception {
+    this.svc=svc; this.masterDataChanges=masterDataChanges; this.perms=perms; this.departments=departments; this.exports=exports; this.publicIds=publicIds; this.batch=batch; this.chat=chat; this.mail=mail; this.roles=roles; this.userImport=userImport; this.shortcuts=shortcuts; this.cloud=cloud; this.masterImport=masterImport; this.key=MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)); this.hours=hours;
   }
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
@@ -76,19 +78,19 @@ public class ApiController {
   @PutMapping("/users/{id}/profile") public Map<String,Object> saveTargetProfile(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object> b) { return ok(svc.saveProfile(u,id,b)); }
   @GetMapping("/dashboard") @PreAuthorize("@permissionService.has(authentication, 'dashboard:view')") public Map<String,Object> dashboard(@AuthenticationPrincipal SessionUser u) { return ok(svc.dashboard(u)); }
 
-  @GetMapping("/products") @PreAuthorize("@permissionService.has(authentication, 'product:view')") public Map<String,Object> products() { return ok(svc.products()); }
-  @GetMapping("/products/history") @PreAuthorize("@permissionService.has(authentication, 'product:history')") public Map<String,Object> productHistory() { return ok(svc.productHistory()); }
-  @GetMapping("/products/{id}") @PreAuthorize("@permissionService.has(authentication, 'product:view')") public Map<String,Object> product(@PathVariable Long id) { return ok(svc.resource("product",id)); }
+  @GetMapping("/products") @PreAuthorize("@permissionService.has(authentication, 'product:view')") public Map<String,Object> products(@AuthenticationPrincipal SessionUser u) { return ok(svc.products(u)); }
+  @GetMapping("/products/history") @PreAuthorize("@permissionService.has(authentication, 'product:history')") public Map<String,Object> productHistory(@AuthenticationPrincipal SessionUser u) { return ok(svc.productHistory(u)); }
+  @GetMapping("/products/{id}") @PreAuthorize("@permissionService.has(authentication, 'product:view')") public Map<String,Object> product(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.resource(u,"product",id)); }
   @PostMapping("/products") public Map<String,Object> addProduct(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object>b) { return ok(svc.crud(u,"product","save",null,b)); }
   @PutMapping("/products/{id}") public Map<String,Object> editProduct(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object>b) { return ok(svc.crud(u,"product","save",id,b)); }
   @DeleteMapping("/products/{id}") public Map<String,Object> delProduct(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.crud(u,"product","delete",id,Map.of())); }
-  @GetMapping("/partners") @PreAuthorize("@permissionService.has(authentication, 'partner:view')") public Map<String,Object> partners(@RequestParam(required=false)String type) { return ok(type==null?svc.list("partner"," ORDER BY id DESC"):svc.list("partner"," WHERE type=? ORDER BY id DESC",type)); }
-  @GetMapping("/partners/{id}") @PreAuthorize("@permissionService.has(authentication, 'partner:view')") public Map<String,Object> partner(@PathVariable Long id) { return ok(svc.resource("partner",id)); }
+  @GetMapping("/partners") @PreAuthorize("@permissionService.has(authentication, 'partner:view')") public Map<String,Object> partners(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String type) { return ok(type==null?svc.masterList(u,"partner"," ORDER BY id DESC"):svc.masterList(u,"partner"," WHERE type=? ORDER BY id DESC",type)); }
+  @GetMapping("/partners/{id}") @PreAuthorize("@permissionService.has(authentication, 'partner:view')") public Map<String,Object> partner(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.resource(u,"partner",id)); }
   @PostMapping("/partners") public Map<String,Object> addPartner(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object>b) { return ok(svc.crud(u,"partner","save",null,b)); }
   @PutMapping("/partners/{id}") public Map<String,Object> editPartner(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object>b) { return ok(svc.crud(u,"partner","save",id,b)); }
   @DeleteMapping("/partners/{id}") public Map<String,Object> delPartner(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.crud(u,"partner","delete",id,Map.of())); }
-  @GetMapping("/warehouses") @PreAuthorize("@permissionService.has(authentication, 'warehouse:view')") public Map<String,Object> warehouses() { return ok(svc.list("warehouse"," ORDER BY id ASC")); }
-  @GetMapping("/warehouses/{id}") @PreAuthorize("@permissionService.has(authentication, 'warehouse:view')") public Map<String,Object> warehouse(@PathVariable Long id) { return ok(svc.resource("warehouse",id)); }
+  @GetMapping("/warehouses") @PreAuthorize("@permissionService.has(authentication, 'warehouse:view')") public Map<String,Object> warehouses(@AuthenticationPrincipal SessionUser u) { return ok(svc.masterList(u,"warehouse"," ORDER BY id ASC")); }
+  @GetMapping("/warehouses/{id}") @PreAuthorize("@permissionService.has(authentication, 'warehouse:view')") public Map<String,Object> warehouse(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.resource(u,"warehouse",id)); }
   @PostMapping("/warehouses") public Map<String,Object> addWarehouse(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object>b) { return ok(svc.crud(u,"warehouse","save",null,b)); }
   @PutMapping("/warehouses/{id}") public Map<String,Object> editWarehouse(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object>b) { return ok(svc.crud(u,"warehouse","save",id,b)); }
   @DeleteMapping("/warehouses/{id}") public Map<String,Object> delWarehouse(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.crud(u,"warehouse","delete",id,Map.of())); }
@@ -261,6 +263,14 @@ public class ApiController {
     return org.springframework.http.ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,org.springframework.http.ContentDisposition.attachment().filename(name,java.nio.charset.StandardCharsets.UTF_8).build().toString()).contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).body(userImport.template(u));
   }
   @PostMapping(value="/users/import",consumes="multipart/form-data") @PreAuthorize("@permissionService.has(authentication, 'user:import')") public Map<String,Object> importUsers(@AuthenticationPrincipal SessionUser u,@RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws IOException { return ok(userImport.importUsers(u,file)); }
+
+  // ===== 基础资料批量导入（module: products / partners / warehouses；权限在服务内按 xxx:import 校验） =====
+  @GetMapping("/master/departments") public Map<String,Object> masterDepartments(@AuthenticationPrincipal SessionUser u) { return ok(masterImport.deptOptions(u)); }
+  @GetMapping("/master/{module}/import/template") public org.springframework.http.ResponseEntity<byte[]> masterTemplate(@AuthenticationPrincipal SessionUser u,@PathVariable String module) throws IOException {
+    String label=switch(module){case "products"->"商品";case "partners"->"合作伙伴";default->"仓库";};
+    return org.springframework.http.ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,org.springframework.http.ContentDisposition.attachment().filename(label+"导入模板.xlsx",java.nio.charset.StandardCharsets.UTF_8).build().toString()).contentType(org.springframework.http.MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).body(masterImport.template(u,module));
+  }
+  @PostMapping(value="/master/{module}/import",consumes="multipart/form-data") public Map<String,Object> masterImport(@AuthenticationPrincipal SessionUser u,@PathVariable String module,@RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws IOException { return ok(masterImport.importFile(u,module,file)); }
 
   // ===== 实时角标 =====
   /** 一次返回各处的未读数和待办数，前端统一轮询这个接口，不再各页面各自刷新。 */

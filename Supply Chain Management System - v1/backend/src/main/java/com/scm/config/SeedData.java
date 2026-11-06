@@ -94,6 +94,15 @@ public class SeedData implements CommandLineRunner {
       for(String r:new String[]{"MANAGER","OPERATOR"})db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES(?,?)",r,"cloud:view");
       db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('cloud-v1')");
     }
+    ensureColumn("product","dept_id","BIGINT NULL");
+    ensureColumn("partner","dept_id","BIGINT NULL");
+    ensureColumn("warehouse","dept_id","BIGINT NULL");
+    Integer flowMig=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='biz-flow-v1'",Integer.class);
+    if(flowMig==null||flowMig==0){
+      for(String c:new String[]{"product:import","partner:import","warehouse:import","purchase:order","purchase:close","purchase:return","report:export"})db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES('MANAGER',?)",c);
+      for(String c:new String[]{"purchase:order","purchase:return"})db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES('OPERATOR',?)",c);
+      db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('biz-flow-v1')");
+    }
     ensureColumn("chat_message","quote_id","BIGINT NULL");
     ensureColumn("chat_member","nickname","VARCHAR(30) NULL");
     ensureColumn("chat_member","remark","VARCHAR(50) NULL");

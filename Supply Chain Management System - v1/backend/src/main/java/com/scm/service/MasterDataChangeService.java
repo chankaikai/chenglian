@@ -33,8 +33,9 @@ public class MasterDataChangeService {
   private final ObjectMapper mapper;
   private final PermissionService permissions;
   private final AuditLogger auditLogger;
+  private final OrgScope org;
 
-  public MasterDataChangeService(JdbcTemplate db,ObjectMapper mapper,PermissionService permissions,AuditLogger auditLogger){this.auditLogger=auditLogger;this.db=db;this.mapper=mapper;this.permissions=permissions;}
+  public MasterDataChangeService(JdbcTemplate db,ObjectMapper mapper,PermissionService permissions,AuditLogger auditLogger,OrgScope org){this.org=org;this.auditLogger=auditLogger;this.db=db;this.mapper=mapper;this.permissions=permissions;}
 
   /** Returns null for admin changes (which apply immediately), otherwise creates an approval request. */
   @Transactional
@@ -57,14 +58,16 @@ public class MasterDataChangeService {
         }
       }
     }
-    String reviewerRole="OPERATOR".equals(actor.role())?"MANAGER":"ADMIN";
+    // 审批人：同一业务单元（一级部门）里除本人外的经理；没有其他经理时由管理员审批
+    List<Long> targets=org.notifyTargets(actor.id());boolean byManager=!org.approvers(actor.id()).isEmpty();
+    String reviewerRole=byManager?"MANAGER":"ADMIN";
     String requestNo="MD-"+System.currentTimeMillis()+"-"+UUID.randomUUID().toString().substring(0,6).toUpperCase();
     String beforeJson=before==null?null:write(before),afterJson=write(after);
     KeyHolder keys=new GeneratedKeyHolder();
     db.update(connection->{var ps=connection.prepareStatement("INSERT INTO master_data_change_request(request_no,resource_type,resource_id,operation,requester_id,requester_role,reviewer_role,status,before_data,after_data) VALUES(?,?,?,?,?,?,?,'PENDING',?,?)",java.sql.Statement.RETURN_GENERATED_KEYS);ps.setString(1,requestNo);ps.setString(2,resource);if(id==null)ps.setNull(3,java.sql.Types.BIGINT);else ps.setLong(3,id);ps.setString(4,operation);ps.setLong(5,actor.id());ps.setString(6,actor.role());ps.setString(7,reviewerRole);ps.setString(8,beforeJson);ps.setString(9,afterJson);return ps;},keys);
     Number generated=keys.getKey();if(generated==null)throw new IllegalStateException("无法创建资料变更申请");long requestId=generated.longValue();
     audit(actor.id(),"SUBMIT","MASTER_CHANGE",requestId,resource+" "+operation+" "+requestNo);
-    notifyRole(reviewerRole,"基础资料变更待审批",requestNo+" · "+LABELS.getOrDefault(resource,resource)+" · "+String.valueOf(after.getOrDefault("name",after.getOrDefault("real_name",after.get("code")))),"MASTER_CHANGE",requestId);
+    for(Long target:targets)notifyUser(target,"基础资料变更待审批",requestNo+" · "+LABELS.getOrDefault(resource,resource)+" · "+String.valueOf(after.getOrDefault("name",after.getOrDefault("real_name",after.get("code")))),"MASTER_CHANGE",requestId);
     return Map.of("pendingApproval",true,"requestId",requestId,"requestNo",requestNo,"reviewerRole",reviewerRole,"fields",fields);
   }
 
@@ -76,8 +79,13 @@ public class MasterDataChangeService {
     List<Object> args=new ArrayList<>();
     if(review){
       where.append(" AND r.status='PENDING'");
-      if("ADMIN".equals(actor.role())){ /* 管理员可处理两级申请 */ }
-      else if("MANAGER".equals(actor.role())){where.append(" AND r.reviewer_role='MANAGER' AND r.requester_role='OPERATOR' AND r.requester_id<>?");args.add(actor.id());}
+      if("ADMIN".equals(actor.role())){ /* 管理员可处理全部申请 */ }
+      else if("MANAGER".equals(actor.role())){
+        // 只看本部门（同一业务单元）成员提交的申请，且不含自己的
+        List<Long> unit=org.unitUserIds(actor.id());unit.remove(Long.valueOf(actor.id()));
+        if(unit.isEmpty())where.append(" AND 1=0");
+        else where.append(" AND r.requester_id IN ("+String.join(",",unit.stream().map(String::valueOf).toList())+")");
+      }
       else throw new AccessDeniedException("无权查看审批队列");
     }else{where.append(" AND r.requester_id=?");args.add(actor.id());}
     if(resource!=null&&!resource.isBlank()){where.append(" AND r.resource_type=?");args.add(resource);}
@@ -116,7 +124,8 @@ public class MasterDataChangeService {
       List<Object> values=new ArrayList<>();for(String field:fields)values.add(after.get(field));
       String sql="INSERT INTO "+table(resource)+"("+String.join(",",fields)+") VALUES("+String.join(",",java.util.Collections.nCopies(fields.size(),"?"))+")";
       KeyHolder keys=new GeneratedKeyHolder();db.update(connection->{var ps=connection.prepareStatement(sql,java.sql.Statement.RETURN_GENERATED_KEYS);for(int i=0;i<values.size();i++)ps.setObject(i+1,values.get(i));return ps;},keys);
-      Number generated=keys.getKey();if(generated==null)throw new IllegalStateException("审批通过但未能创建资料");id=generated.longValue();db.update("UPDATE master_data_change_request SET resource_id=? WHERE id=?",id,request.get("id"));
+      Number generated=keys.getKey();if(generated==null)throw new IllegalStateException("审批通过但未能创建资料");id=generated.longValue();
+      if(List.of("product","partner","warehouse").contains(resource)&&after.get("dept_id")!=null&&!String.valueOf(after.get("dept_id")).isBlank())db.update("UPDATE "+table(resource)+" SET dept_id=? WHERE id=?",Long.valueOf(String.valueOf(after.get("dept_id"))),id);db.update("UPDATE master_data_change_request SET resource_id=? WHERE id=?",id,request.get("id"));
       audit(reviewer.id(),"MASTER_DATA_CREATE",resource,id,String.valueOf(request.get("request_no")));
     }else{
       if(id==null)throw new IllegalStateException("变更申请缺少资料编号");
@@ -150,8 +159,7 @@ public class MasterDataChangeService {
   }
   private boolean canReview(SessionUser actor,Map<String,Object> request){
     if(((Number)request.get("requester_id")).longValue()==actor.id())return false;
-    if("ADMIN".equals(actor.role()))return true;
-    return "MANAGER".equals(actor.role())&&"MANAGER".equals(request.get("reviewer_role"))&&"OPERATOR".equals(request.get("requester_role"));
+    return org.canApprove(actor,((Number)request.get("requester_id")).longValue());
   }
   private boolean hasApprovalPermission(SessionUser actor){return "ADMIN".equals(actor.role())||permissions.has(actor,"approval:view")||permissions.has(actor,"master_data:approve")||permissions.has(actor,"approval:approve")||permissions.has(actor,"approval:reject");}
   private List<String> fields(String resource){List<String> result=FIELDS.get(resource);if(result==null)throw new IllegalArgumentException("不支持的资料类型");return result;}
