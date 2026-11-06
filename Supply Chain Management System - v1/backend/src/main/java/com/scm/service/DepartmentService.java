@@ -117,6 +117,9 @@ public class DepartmentService {
     throw new IllegalArgumentException("负责人必须是启用的经理；只有系统里仅有一名经理时，管理员才可以暂代");
   }
 
+  /** 登录页部门列表：启用的一级部门（不含默认部门），只给名称和业务类型。 */
+  public List<Map<String, Object>> loginOptions() { return db.queryForList("SELECT id,name,biz_type FROM department WHERE status=1 AND parent_id IS NULL AND code<>'DEFAULT' ORDER BY sort_no,id"); }
+
   public static final String DEFAULT_CODE = "DEFAULT";
   public long defaultDeptId() { return db.queryForObject("SELECT id FROM department WHERE code=?", Long.class, DEFAULT_CODE); }
   private boolean isDefault(Map<String, Object> d) { return DEFAULT_CODE.equals(d.get("code")); }

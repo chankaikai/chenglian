@@ -24,7 +24,7 @@ public class SecurityConfig {
   @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
   @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthFilter filter) throws Exception {
     return http.csrf(c -> c.disable()).cors(c -> {}).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-      .authorizeHttpRequests(a -> a.requestMatchers("/api/v1/auth/login", "/actuator/health").permitAll().anyRequest().authenticated())
+      .authorizeHttpRequests(a -> a.requestMatchers("/api/v1/auth/login", "/api/v1/auth/departments", "/actuator/health").permitAll().anyRequest().authenticated())
       .exceptionHandling(e -> e.authenticationEntryPoint((request,response,ex)->writeError(response,401,"UNAUTHORIZED","请先登录或重新登录"))
         .accessDeniedHandler((request,response,ex)->writeError(response,403,"FORBIDDEN","当前角色无权执行此操作")))
       .addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class).build();

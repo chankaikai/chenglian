@@ -57,8 +57,10 @@ public class ApiController {
   private Map<String,Object> ok(Object data) { return Map.of("code","OK","message","success","data",data==null?Map.of():data); }
   private void require(SessionUser u,String permission) { if(!perms.has(u,permission)) throw new AccessDeniedException("forbidden"); }
 
+  /** 登录页的部门选择：只返回启用的一级部门名称和业务类型，不含任何人员信息。 */
+  @GetMapping("/auth/departments") public Map<String,Object> loginDepartments() { return ok(departments.loginOptions()); }
   @PostMapping("/auth/login") public Map<String,Object> login(@RequestBody Map<String,Object> b) {
-    Map<String,Object> result=svc.login(String.valueOf(b.get("username")),String.valueOf(b.get("password")));
+    Map<String,Object> result=svc.login(String.valueOf(b.get("username")),String.valueOf(b.get("password")),b.get("mode")==null?null:String.valueOf(b.get("mode")),b.get("deptId")==null||String.valueOf(b.get("deptId")).isBlank()?null:Long.valueOf(String.valueOf(b.get("deptId"))));
     // 同一账号同一时间只保留最后一次登录：每次登录换一个会话号，旧令牌里的会话号对不上就会被拒绝
     String sid=java.util.UUID.randomUUID().toString().replace("-","");
     svc.setSession(((Number)result.get("userId")).longValue(),sid);

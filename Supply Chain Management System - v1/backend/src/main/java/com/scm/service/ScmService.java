@@ -76,12 +76,17 @@ public class ScmService {
     }
   }
   private void rawAudit(Long userId,String action,String resource,long id,String detail){auditLogger.log(userId,action,resource,id,detail);}
-  public Map<String,Object> login(String username,String password) {
+  public Map<String,Object> login(String username,String password){return login(username,password,null,null);}
+  /** mode=ADMIN 只允许管理员；mode=DEPT 只允许非管理员，且必须属于所选部门（所在一级部门及其下级）。mode 为空时不限制，兼容旧调用。 */
+  public Map<String,Object> login(String username,String password,String mode,Long deptId) {
     String identifier=username==null?"":username.trim(),key=identifier.toLowerCase(),ip=com.scm.security.ClientIp.resolve();
     loginGuardCheck(key,ip);
     List<Map<String,Object>> rows=db.queryForList("SELECT * FROM sys_user WHERE username=? AND status=1",identifier);
     if(rows.isEmpty()){List<Map<String,Object>> alt=db.queryForList("SELECT * FROM sys_user WHERE status=1 AND (phone=? OR public_id_key=?)",identifier,key);if(alt.size()==1)rows=alt;}
     if(rows.isEmpty() || !passwords.matches(password, String.valueOf(rows.get(0).get("password")))){loginGuardFail(key,ip,rows.isEmpty()?null:((Number)rows.get(0).get("id")).longValue(),identifier);throw new IllegalArgumentException("用户名或密码错误");}
+    {String r=String.valueOf(rows.get(0).get("role"));long uid=((Number)rows.get(0).get("id")).longValue();
+      if("ADMIN".equals(mode)&&!"ADMIN".equals(r))throw new IllegalArgumentException("该账号不是管理员，请切换到「部门登录」");
+      if("DEPT".equals(mode)){if("ADMIN".equals(r))throw new IllegalArgumentException("管理员账号请切换到「管理员登录」");if(deptId==null)throw new IllegalArgumentException("请先选择所在部门");if(!orgScope.unitDepts(uid).contains(deptId))throw new IllegalArgumentException("该账号不属于所选部门");}}
     db.update("DELETE FROM login_attempt WHERE username_key=? AND ip=?",key,ip);
     rawAudit(((Number)rows.get(0).get("id")).longValue(),"LOGIN_SUCCESS","AUTH",((Number)rows.get(0).get("id")).longValue(),"用户「"+(rows.get(0).get("real_name")==null?rows.get(0).get("username"):rows.get(0).get("real_name"))+"」（账号 "+rows.get(0).get("username")+"）登录成功，来源 IP "+ip);
     Map<String,Object> row=rows.get(0);Map<String,Object> user=new LinkedHashMap<>();long id=((Number)row.get("id")).longValue();String role=String.valueOf(row.get("role"));user.put("id",id);user.put("username",row.get("username"));user.put("realName",row.get("real_name"));user.put("role",role);user.put("roleName",roleService.nameOfUser(id));user.put("employeeNo",row.get("employee_no"));user.put("idCard",row.get("id_card"));user.put("phone",row.get("phone"));user.put("avatarUrl",row.get("avatar_url"));user.put("mustChangePassword",((Number)row.get("must_change_password")).intValue()==1);user.put("permissions",new ArrayList<>(permissionService.effectivePermissions(id,role)));return Map.of("user",user,"userId",row.get("id"),"tokenVersion",row.get("token_version")==null?0:((Number)row.get("token_version")).intValue());

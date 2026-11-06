@@ -4,6 +4,7 @@ import { useRoute,useRouter,RouterView } from 'vue-router'
 import { useAuth } from '../stores/auth'
 import { api } from '../api/client'
 import { ElMessage } from 'element-plus'
+import BrandLogo from '../components/BrandLogo.vue'
 import { House,ShoppingCart,Van,Stamp,Box,Goods,OfficeBuilding,Bell,DataAnalysis,UserFilled,SetUp,SwitchButton,Menu,ArrowDown,Edit,Lock,ChatDotRound,Message,Key,Cloudy,RefreshLeft } from '@element-plus/icons-vue'
 
 const auth=useAuth(),route=useRoute(),router=useRouter(),collapsed=ref(false),unread=ref(0),chatUnread=ref(0),mailUnread=ref(0),pendingApprovals=ref(0),profileOpen=ref(false),profileLoading=ref(false),profile=ref<any>({}),profileFile=ref<HTMLInputElement>()
@@ -75,7 +76,7 @@ onBeforeUnmount(()=>{
 <template>
   <div class="app-shell">
     <aside class="sidebar glass-panel" :class="{compact:collapsed}">
-      <div class="brand"><div class="brand-mark">澄</div><div v-if="!collapsed"><strong>澄链</strong><small>SUPPLY · FLOW</small></div><el-button text circle class="collapse-btn" @click="collapsed=!collapsed"><el-icon><Menu/></el-icon></el-button></div>
+      <div class="brand"><div class="brand-mark"><BrandLogo :size="26" light/></div><div v-if="!collapsed"><strong>澄链</strong><small>SUPPLY · FLOW</small></div><el-button text circle class="collapse-btn" @click="collapsed=!collapsed"><el-icon><Menu/></el-icon></el-button></div>
       <div class="nav-label" v-if="!collapsed">协同工作空间</div>
       <el-menu :default-active="route.path" :collapse="collapsed" :default-openeds="openedGroups" router class="side-menu">
         <template v-for="g in menuGroups" :key="g.key">
