@@ -70,6 +70,17 @@ public class OrgScope {
     if (s.isEmpty()) return " AND " + column + " IS NULL";
     return " AND (" + column + " IS NULL OR " + column + " IN (" + String.join(",", s.stream().map(String::valueOf).toList()) + "))";
   }
+  /** 仓库的可见范围更宽：除公共和本单元外，仓储部门的仓库对所有业务部门可见（采购要选收货仓库、销售要选发货仓库）。 */
+  public String warehouseFilterSql(SessionUser u, String column) {
+    if (isAdmin(u)) return "";
+    Set<Long> s = unitDepts(u.id());
+    String own = s.isEmpty() ? "" : " OR " + column + " IN (" + String.join(",", s.stream().map(String::valueOf).toList()) + ")";
+    return " AND (" + column + " IS NULL" + own + " OR " + column + " IN (SELECT wd.id FROM department wd WHERE wd.biz_type='WAREHOUSE'))";
+  }
+  public boolean canSeeWarehouse(SessionUser u, Object deptId) {
+    if (canSee(u, deptId)) return true;
+    return db.queryForObject("SELECT COUNT(*) FROM department WHERE id=? AND biz_type='WAREHOUSE'", Integer.class, ((Number) deptId).longValue()) > 0;
+  }
   /** 同一业务单元的所有启用用户编号（含自己）。 */
   public List<Long> unitUserIds(long userId) {
     Set<Long> s = unitDepts(userId);

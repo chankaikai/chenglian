@@ -29,6 +29,7 @@ const router=createRouter({history:createWebHistory(),routes:[
   {path:'/',component:MainLayout,children:[
     {path:'',redirect:'/dashboard'},
     {path:'dashboard',component:DashboardView,meta:{title:'运营工作台',permission:'dashboard:view'}},
+    {path:'purchase-returns',component:()=>import('../views/ReturnsView.vue'),meta:{title:'退货记录',permissions:['purchase:return']}},
     {path:'purchase',component:OrdersView,meta:{title:'采购管理',type:'PURCHASE',permissions:['purchase:view','purchase:create','purchase:edit','purchase:submit','purchase:cancel','purchase:delete','purchase:inbound','purchase:history']}},
     {path:'sales',component:OrdersView,meta:{title:'销售管理',type:'SALE',permissions:['sale:view','sale:create','sale:edit','sale:submit','sale:cancel','sale:delete','sale:outbound','sale:history']}},
     {path:'approvals',component:ApprovalsView,meta:{title:'审批中心',permissions:['approval:view','approval:approve','approval:reject']}},

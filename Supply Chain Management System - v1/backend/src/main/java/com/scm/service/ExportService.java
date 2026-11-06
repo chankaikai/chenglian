@@ -18,7 +18,7 @@ import static com.scm.service.ExcelExporter.Col;
 public class ExportService {
   private static final Map<String, String> PARTNER_TYPE = Map.of("SUPPLIER", "供应商", "CUSTOMER", "客户");
   private static final Map<String, String> ROLE = Map.of("ADMIN", "系统管理员", "MANAGER", "运营经理", "OPERATOR", "业务专员");
-  private static final Map<String, String> ORDER_STATUS = Map.of("DRAFT", "草稿", "PENDING", "待审批", "APPROVED", "已批准", "REJECTED", "已驳回", "IN_PROGRESS", "执行中", "COMPLETED", "已完成", "CANCELLED", "已取消");
+  private static final Map<String, String> ORDER_STATUS = Map.of("DRAFT", "草稿", "PENDING", "待审批", "APPROVED", "待下单", "ORDERED", "已下单", "REJECTED", "已驳回", "IN_PROGRESS", "执行中", "COMPLETED", "已完成", "CANCELLED", "已取消");
   private static final Map<String, String> ORDER_TYPE = Map.of("PURCHASE", "采购", "SALE", "销售");
 
   private final ScmService svc;

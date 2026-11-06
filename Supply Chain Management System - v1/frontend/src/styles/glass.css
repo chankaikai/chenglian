@@ -239,7 +239,7 @@ body:before{
 .el-tag--success,.record-status-active,.status-COMPLETED{color:#176B4C!important;background:#DCFCEB!important;border-color:#B7EBD0!important}
 .el-tag--danger,.record-status-inactive,.status-REJECTED,.status-CANCELLED{color:#B4233A!important;background:#FDE8EA!important;border-color:#F5C9CE!important}
 .el-tag--warning,.status-PENDING{color:#875807!important;background:#FFF2D2!important;border-color:#F5DDA1!important}
-.status-APPROVED,.status-IN_PROGRESS{color:#285C9A!important;background:#E6F0FF!important;border-color:#C9DBF6!important}
+.status-APPROVED,.status-IN_PROGRESS,.status-ORDERED{color:#285C9A!important;background:#E6F0FF!important;border-color:#C9DBF6!important}
 .status-DRAFT{color:#56637B!important;background:#EEF1F6!important;border-color:#DDE3ED!important}
 .record-status{font-weight:700}
 .role-badge{color:#4657C6!important;background:#ECEEFF!important}

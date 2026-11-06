@@ -23,7 +23,7 @@ public class AuditLogger {
       Map.entry("user", "用户管理"), Map.entry("PERMISSION", "权限管理"), Map.entry("NOTIFICATION", "通知中心"));
   private static final Map<String, String> ACTIONS = Map.ofEntries(
       Map.entry("CREATE", "新增"), Map.entry("UPDATE", "修改"), Map.entry("DELETE", "删除"), Map.entry("APPROVE", "批准"), Map.entry("REJECT", "驳回"),
-      Map.entry("SUBMIT", "提交"), Map.entry("CANCEL", "取消"), Map.entry("RECEIVE", "采购入库"), Map.entry("SHIP", "销售出库"), Map.entry("COMPLETE", "完成"),
+      Map.entry("SUBMIT", "提交"), Map.entry("CANCEL", "取消"), Map.entry("RECEIVE", "采购入库"), Map.entry("PLACE_ORDER", "采购下单"), Map.entry("CLOSE", "采购结案"), Map.entry("RETURN", "退货处理"), Map.entry("SHIP", "销售出库"), Map.entry("COMPLETE", "完成"),
       Map.entry("ENABLE", "启用"), Map.entry("DISABLE", "停用"), Map.entry("RESTORE", "恢复"), Map.entry("RESET_PASSWORD", "重置密码"),
       Map.entry("CHANGE_PASSWORD", "修改密码"), Map.entry("ASSIGN_PERMISSION", "分配权限"), Map.entry("UPDATE_PROFILE", "修改个人信息"),
       Map.entry("LOGIN_SUCCESS", "登录成功"), Map.entry("LOGIN_LOCKED", "登录锁定"), Map.entry("LOGIN_UNLOCKED", "登录解锁"), Map.entry("EXPORT", "导出"),

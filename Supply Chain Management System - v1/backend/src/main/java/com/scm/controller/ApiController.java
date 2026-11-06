@@ -105,6 +105,10 @@ public class ApiController {
   @PostMapping("/orders") public Map<String,Object> createOrder(@AuthenticationPrincipal SessionUser u,@RequestBody Map<String,Object>b) { return ok(svc.createOrder(u,b,String.valueOf(b.get("type")))); }
   @PutMapping("/orders/{id}") public Map<String,Object> updateOrder(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object>b) { return ok(svc.updateOrder(u,id,b)); }
   @PostMapping("/orders/{id}/submit") public Map<String,Object> submit(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.submit(u,id)); }
+  @PostMapping("/orders/{id}/place") public Map<String,Object> placeOrder(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody(required=false) Map<String,Object> b) { return ok(svc.placeOrder(u,id,b)); }
+  @PostMapping("/orders/{id}/close") public Map<String,Object> closeOrder(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody Map<String,Object> b) { return ok(svc.closeOrder(u,id,str(b.get("reason")))); }
+  @GetMapping("/purchase-returns") public Map<String,Object> purchaseReturns(@AuthenticationPrincipal SessionUser u,@RequestParam(required=false)String status,@RequestParam(required=false)String keyword,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int size) { return ok(svc.returns(u,status,keyword,page,size)); }
+  @PostMapping("/purchase-returns/{id}/confirm") public Map<String,Object> confirmReturn(@AuthenticationPrincipal SessionUser u,@PathVariable Long id,@RequestBody(required=false) Map<String,Object> b) { return ok(svc.confirmReturn(u,id,b==null?null:str(b.get("remark")))); }
   @PostMapping("/orders/{id}/cancel") public Map<String,Object> cancel(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.cancel(u,id)); }
   @DeleteMapping("/orders/{id}") public Map<String,Object> deleteCancelledPurchase(@AuthenticationPrincipal SessionUser u,@PathVariable Long id) { return ok(svc.deleteCancelledPurchase(u,id)); }
 

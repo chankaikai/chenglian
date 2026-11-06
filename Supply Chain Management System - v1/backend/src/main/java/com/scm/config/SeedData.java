@@ -94,6 +94,11 @@ public class SeedData implements CommandLineRunner {
       for(String r:new String[]{"MANAGER","OPERATOR"})db.update("INSERT IGNORE INTO role_permission(role,permission_code) VALUES(?,?)",r,"cloud:view");
       db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('cloud-v1')");
     }
+    ensureColumn("biz_order","ordered_by","BIGINT NULL");
+    ensureColumn("biz_order","ordered_at","DATETIME NULL");
+    ensureColumn("biz_order","expected_date","DATE NULL");
+    ensureColumn("biz_order","close_reason","VARCHAR(200) NULL");
+    ensureColumn("order_item","rejected_qty","DECIMAL(18,3) NOT NULL DEFAULT 0");
     ensureColumn("product","dept_id","BIGINT NULL");
     ensureColumn("partner","dept_id","BIGINT NULL");
     ensureColumn("warehouse","dept_id","BIGINT NULL");
@@ -117,6 +122,19 @@ public class SeedData implements CommandLineRunner {
     chat.seedDemo();
     Integer demoFlag=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='demo-no-force-change-v1'",Integer.class);
     if(demoFlag==null||demoFlag==0){db.update("UPDATE sys_user SET must_change_password=0 WHERE username IN ('admin','manager','operator')");db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('demo-no-force-change-v1')");}
+    // 演示：按部门业务类型各配一名经理和业务员，便于体验“采购申请→审批→下单→仓储验货入库”的跨部门闭环
+    Integer demoBiz=db.queryForObject("SELECT COUNT(*) FROM role_permission_migration WHERE migration_key='biz-demo-users-v1'",Integer.class);
+    if(demoBiz==null||demoBiz==0){
+      Object[][] demo={{"cg_manager","Purchase@123","采购经理","MANAGER","CG",true},{"cg_clerk","Purchase@123","采购业务员","OPERATOR","CG",false},{"xs_manager","Sales@123","销售经理","MANAGER","XS",true},{"xs_clerk","Sales@123","销售业务员","OPERATOR","XS",false}};
+      for(Object[] d:demo){
+        Long dept=db.query("SELECT id FROM department WHERE code=?",rs->rs.next()?rs.getLong(1):null,d[4]);if(dept==null)continue;
+        seedUser((String)d[0],(String)d[1],(String)d[2],(String)d[3]);
+        Long uid=db.query("SELECT id FROM sys_user WHERE username=?",rs->rs.next()?rs.getLong(1):null,d[0]);if(uid==null)continue;
+        db.update("INSERT IGNORE INTO user_department(user_id,dept_id) VALUES(?,?)",uid,dept);
+        if((Boolean)d[5])db.update("UPDATE department SET manager_id=? WHERE id=?",uid,dept);
+      }
+      db.update("INSERT IGNORE INTO role_permission_migration(migration_key) VALUES('biz-demo-users-v1')");
+    }
     Integer count=db.queryForObject("SELECT COUNT(*) FROM inventory_balance",Integer.class);
     if(count!=null&&count==0){
       Long wh=db.queryForObject("SELECT id FROM warehouse WHERE code='WH-SH'",Long.class);
