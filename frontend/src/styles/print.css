@@ -1,0 +1,25 @@
+/* 打印：任何页面都能直接打印（顶栏打印按钮 / Ctrl+P）。只留正文，去掉侧栏、顶栏、按钮和分页器；表格展开成完整高度 */
+.print-head { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  html, body, #app { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none !important; transition: none !important; }
+  .shell { display: block !important; height: auto !important; padding: 0 !important; }
+  .side, .top, .bg, .el-pagination, .el-backtop, .no-print, .el-message, .el-notification, .el-drawer__wrapper { display: none !important; }
+  .main { display: block !important; }
+  .content { overflow: visible !important; height: auto !important; padding: 0 !important; }
+  .print-head { display: flex !important; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #333; padding-bottom: 6px; margin-bottom: 10px; font-size: 12px; }
+  .print-head b { font-size: 16px; }
+  .glass { background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; border: 1px solid #ddd !important; }
+  .el-button, .el-table__column-filter-trigger, .el-table-column--selection, .el-table__fixed-right-patch { display: none !important; }
+  .el-table, .el-table__inner-wrapper, .el-table__body-wrapper, .el-table__header-wrapper, .el-scrollbar__wrap, .el-scrollbar__view { overflow: visible !important; height: auto !important; max-height: none !important; }
+  .el-table { width: 100% !important; font-size: 11px; } .el-table__body, .el-table__header { width: 100% !important; table-layout: auto; }
+  .el-table__fixed, .el-table__fixed-right { display: none !important; }
+  .el-table tr { page-break-inside: avoid; } .el-table thead { display: table-header-group; }
+  /* 开着弹窗时只打印弹窗（单据详情、审批记录等） */
+  html.print-dlg .shell { display: none !important; }
+  html.print-dlg .el-overlay, html.print-dlg .el-overlay-dialog { position: static !important; background: none !important; overflow: visible !important; display: block !important; }
+  html.print-dlg .el-dialog { margin: 0 !important; width: 100% !important; max-width: none !important; box-shadow: none !important; }
+  html.print-dlg .el-dialog__headerbtn, html.print-dlg .el-dialog__footer { display: none !important; }
+  html.print-dlg .el-dialog__body { max-height: none !important; overflow: visible !important; }
+}

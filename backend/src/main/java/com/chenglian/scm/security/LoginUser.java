@@ -1,0 +1,15 @@
+package com.chenglian.scm.security;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+
+import java.util.List;
+
+@Data
+@AllArgsConstructor
+public class LoginUser {
+    private Long userId;
+    private String username;
+    private String realName;
+    private List<String> roles;
+}

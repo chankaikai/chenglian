@@ -1,0 +1,77 @@
+server:
+  port: 8080
+  tomcat:
+    threads:
+      # 每个打开的页面会用长轮询占住 1 个线程（最多 25 秒），所以线程数决定了能同时在线的页面数，不能设太小
+      max: 200
+      min-spare: 10
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 2GB
+      max-request-size: 2GB
+  mvc:
+    async:
+      request-timeout: -1
+  application:
+    name: chenglian-scm
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:chenglian}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:chenglian123}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 2
+  sql:
+    init:
+      mode: always
+      schema-locations:
+        - classpath:db/schema-core.sql
+        - classpath:db/schema-v0.9.sql
+        - classpath:db/schema-v0.11.sql
+        - classpath:db/schema-v0.14.sql
+        - classpath:db/schema-v0.16.sql
+        - classpath:db/schema-v0.17.sql
+        - classpath:db/schema-v0.18.sql
+        - classpath:db/schema-v0.19.sql
+        - classpath:db/schema-v0.20.sql
+        - classpath:db/schema-v0.22.sql
+      encoding: UTF-8
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+scm:
+  livekit:
+    api-key: ${LIVEKIT_API_KEY:scmkey}
+    api-secret: ${LIVEKIT_API_SECRET:chenglian-livekit-default-secret-change-me-0123456789}
+    internal-url: ${LIVEKIT_INTERNAL_URL:http://livekit:7880}
+  sla:
+    hours: ${SLA_HOURS:24}
+    escalate-hours: ${SLA_ESCALATE_HOURS:48}
+  cloud:
+    default-quota-gb: ${CLOUD_QUOTA_GB:20}
+  upload-dir: ${UPLOAD_DIR:/data/uploads}
+  jwt:
+    secret: ${JWT_SECRET:chenglian-scm-default-secret-key-please-change-in-production-0123456789}
+    expire-hours: 12
+  demo:
+    enabled: ${DEMO_ACCOUNTS:true}
+  admin:
+    username: admin
+    initial-password: ${ADMIN_PASSWORD:admin123}
+    id-card: ${ADMIN_ID_CARD:}
+    phone: ${ADMIN_PHONE:}

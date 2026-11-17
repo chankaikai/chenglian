@@ -1,0 +1,5 @@
+-- v0.14：云上云（个人网盘，文件内容与群组空间共用 chat_file 去重存储）
+CREATE TABLE IF NOT EXISTS cloud_folder (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, parent_id BIGINT NULL, name VARCHAR(100) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_cloud_folder_user(user_id,parent_id));
+CREATE TABLE IF NOT EXISTS cloud_file (id BIGINT PRIMARY KEY AUTO_INCREMENT, user_id BIGINT NOT NULL, folder_id BIGINT NULL, name VARCHAR(150) NOT NULL, ext VARCHAR(10) NOT NULL, size_bytes BIGINT NOT NULL, chat_file_id BIGINT NOT NULL, source_conv_id BIGINT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_cloud_file_user(user_id,folder_id), INDEX idx_cloud_file_source(user_id,source_conv_id));
+CREATE TABLE IF NOT EXISTS cloud_quota (user_id BIGINT PRIMARY KEY, quota_bytes BIGINT NOT NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS cloud_release_queue (user_id BIGINT PRIMARY KEY, since DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);

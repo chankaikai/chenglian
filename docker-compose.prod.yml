@@ -1,0 +1,111 @@
+# 生产部署用：服务器不构建，直接拉 GitHub Actions 构建好的镜像（见 .github/workflows/build-images.yml）。
+# 其余配置与 docker-compose.yml 相同。
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: chenglian-mysql
+    mem_limit: 520m
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-chenglian123}
+      TZ: Asia/Shanghai
+    # 小内存服务器：关闭 performance_schema（省约 400MB），限制缓冲池
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --performance-schema=OFF --innodb-buffer-pool-size=160M --innodb-log-buffer-size=8M --key-buffer-size=8M --tmp-table-size=32M --max-heap-table-size=32M --max-connections=60 --table-open-cache=400
+    ports:
+      - "${MYSQL_HOST_PORT:-13307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/chenjun122148/supply-chain-collaborative-management-system-backend:latest}
+    container_name: chenglian-backend
+    mem_limit: 720m
+    restart: on-failure
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: chenglian
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-chenglian123}
+      JWT_SECRET: ${JWT_SECRET:-chenglian-scm-default-secret-key-please-change-in-production-0123456789}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      ADMIN_ID_CARD: ${ADMIN_ID_CARD:-}
+      ADMIN_PHONE: ${ADMIN_PHONE:-}
+      UPLOAD_DIR: /data/uploads
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-scmkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-chenglian-livekit-default-secret-change-me-0123456789}
+      LIVEKIT_INTERNAL_URL: http://livekit:7880
+    volumes:
+      - upload_data:/data/uploads
+    ports:
+      - "8080:8080"
+    # 用 bash 自带的 /dev/tcp 探测，不依赖镜像里是否有 curl
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /api/health HTTP/1.0\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q 200'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  # 在线会议（摄像头、麦克风、屏幕共享）。浏览器经前端 nginx 的 /livekit/ 连信令，媒体走下面的 UDP/TCP 端口。
+  # 本机演示无需配置；同一局域网内别的电脑要参加，需在 .env 里把 HOST_IP 设为运行本系统那台电脑的局域网 IP。
+  livekit:
+    image: livekit/livekit-server:v1.7.2
+    container_name: chenglian-livekit
+    mem_limit: 200m
+    restart: unless-stopped
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          port_range_start: 50000
+          port_range_end: 50100
+          use_external_ip: false
+          node_ip: ${HOST_IP:-127.0.0.1}
+        keys:
+          ${LIVEKIT_API_KEY:-scmkey}: ${LIVEKIT_API_SECRET:-chenglian-livekit-default-secret-change-me-0123456789}
+    ports:
+      - "7881:7881"
+      - "50000-50100:50000-50100/udp"
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-ghcr.io/chenjun122148/supply-chain-collaborative-management-system-frontend:latest}
+    container_name: chenglian-frontend
+    mem_limit: 80m
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    environment:
+      PUBLIC_HOST: ${HOST_IP:-}
+      FORCE_HTTPS: ${FORCE_HTTPS:-0}
+    volumes:
+      - certs_data:/etc/nginx/certs
+      - ./certs:/etc/nginx/custom-certs:ro   # 放正式证书：fullchain.pem + privkey.pem
+    ports:
+      - "80:80"
+      - "443:443"
+
+volumes:
+  certs_data:
+  mysql_data:
+  upload_data:
