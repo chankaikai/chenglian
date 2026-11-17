@@ -249,7 +249,7 @@ public class ConsoleService {
     }
 
     private List<String> oobeNoData(Session s) {
-        Set<String> keep = Set.of("sys_role", "sys_dept", "sys_user", "sys_user_role", "sys_flag");
+        Set<String> keep = Set.of("sys_role", "sys_dept", "sys_user", "sys_user_role", "sys_flag", "sc_flow_rule");
         List<String> tables = db.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'", String.class);
         int cleared = 0;
         for (String t : tables) {

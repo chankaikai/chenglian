@@ -1,0 +1,218 @@
+<template>
+  <div>
+    <h2 class="page-title">{{ title }}</h2>
+    <p class="page-sub">{{ subtitle }}</p>
+
+    <div class="glass bar">
+      <el-input v-if="keywordHint" v-model="keyword" :placeholder="keywordHint" clearable style="width: 240px" :prefix-icon="Search"
+                @keyup.enter="reload" @clear="reload" />
+      <template v-for="f in filters" :key="f.prop">
+        <el-select v-if="f.type !== 'date'" v-model="query[f.prop]" :placeholder="f.label" clearable filterable style="width: 160px" @change="reload">
+          <el-option v-for="o in optsOf(f)" :key="o.value" :label="o.label" :value="o.value" />
+        </el-select>
+      </template>
+      <el-button @click="reload">查询</el-button>
+      <ExportButton v-if="exportKey" :dataset="exportKey" :params="{ keyword, ...query }" />
+      <div class="grow" />
+      <slot name="toolbar" />
+      <el-button v-for="b in toolbar" :key="b.label" :type="b.type || 'primary'" :icon="Plus" @click="runAction(b, null)">{{ b.label }}</el-button>
+      <el-button v-if="crud && canCreate" type="primary" :icon="Plus" @click="openForm({ title: '新建' + entityName, fields, method: 'post', url: () => endpoint, initial: () => ({ ...defaults }) }, null)">新建{{ entityName }}</el-button>
+    </div>
+
+    <div class="glass tbl">
+      <el-table v-loading="loading" :data="rows" stripe row-key="id" empty-text=" ">
+        <el-table-column v-for="c in columns" :key="c.prop" :prop="c.prop" :label="c.label" :width="c.width" :min-width="c.minWidth || 100" show-overflow-tooltip>
+          <template #default="{ row }">
+            <el-tag v-if="c.map" :type="tagType(c.map, row[c.prop])" effect="light" round>{{ label(c.map, row[c.prop]) }}</el-tag>
+            <el-link v-else-if="c.link && docType" type="primary" @click="openDoc(row)">{{ show(c, row) }}</el-link>
+            <span v-else>{{ show(c, row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="hasOps" label="操作" :width="opsWidth" fixed="right">
+          <template #default="{ row }">
+            <template v-for="a in rowActions" :key="a.label">
+              <el-button v-if="!a.show || a.show(row)" link :type="a.danger ? 'danger' : 'primary'" @click="runAction(a, row)">{{ a.label }}</el-button>
+            </template>
+            <template v-if="crud">
+              <el-button v-if="canEdit" link type="primary" @click="openForm({ title: '编辑' + entityName, fields, method: 'put', url: (r) => endpoint + '/' + r.id, initial: (r) => ({ ...r }) }, row)">编辑</el-button>
+              <el-button v-if="canDelete" link type="danger" @click="remove(row)">删除</el-button>
+            </template>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div v-if="!loading && rows.length === 0" class="empty-box">
+        <div style="font-size: 38px">📭</div>
+        <b>暂时还没有{{ entityName }}</b>
+        <div>{{ emptyHint }}</div>
+      </div>
+      <el-pagination v-model:current-page="page.current" v-model:page-size="page.size" :total="page.total" layout="total, sizes, prev, pager, next, jumper"
+                     :page-sizes="[10, 20, 50, 100]" background class="pager" @change="load" />
+    </div>
+
+    <el-dialog v-model="visible" :title="dlg.title" width="620px" append-to-body :close-on-click-modal="false">
+      <p v-if="dlg.tip" class="tip">{{ dlg.tip }}</p>
+      <el-form ref="formRef" :model="form" label-position="top" class="grid">
+        <el-form-item v-for="f in dlg.fields" :key="f.prop" :label="f.label" :prop="f.prop" :class="{ full: f.type === 'textarea' || f.full }"
+                      :rules="f.required ? [{ required: true, message: '请填写' + f.label, trigger: ['blur', 'change'] }] : []">
+          <el-select v-if="f.type === 'select' || f.type === 'multiselect'" v-model="form[f.prop]" :multiple="f.type === 'multiselect'" filterable clearable
+                     :disabled="locked(f)" style="width: 100%">
+            <el-option v-for="o in optsOf(f)" :key="o.value" :label="o.label" :value="o.value" />
+          </el-select>
+          <el-input-number v-else-if="f.type === 'number'" v-model="form[f.prop]" :min="f.min ?? 0" :precision="f.precision ?? 2" controls-position="right" style="width: 100%" />
+          <el-date-picker v-else-if="f.type === 'date'" v-model="form[f.prop]" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+          <el-switch v-else-if="f.type === 'switch'" v-model="form[f.prop]" :active-value="1" :inactive-value="0" />
+          <el-input v-else v-model="form[f.prop]" :type="f.type === 'textarea' ? 'textarea' : 'text'" :rows="3" :disabled="locked(f)" :placeholder="f.placeholder" clearable />
+          <div v-if="f.hint" class="hint">{{ f.hint }}</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="visible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submit">{{ dlg.okText || '确定' }}</el-button>
+      </template>
+    </el-dialog>
+
+    <el-drawer v-model="docVisible" :title="docTitle" size="min(820px, 96vw)" append-to-body>
+      <DocView v-if="docVisible" :type="docType" :id="docId" />
+    </el-drawer>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Search, Plus } from '@element-plus/icons-vue'
+import http from '../api/http'
+import ExportButton from './ExportButton.vue'
+import DocView from './DocView.vue'
+import { label, tagType, fmt, money } from '../utils/dict'
+
+/**
+ * 配置驱动的业务列表页：查询条件 + 表格 + 新建/编辑/删除 + 行内动作（弹表单、确认或直接调用）。
+ * columns: { prop, label, width, map(状态字典), fmt('date'|'money'|函数), link(点击打开单据详情) }
+ * filters: { prop, label, options | optionsKind }
+ * fields : { prop, label, type(text/textarea/number/select/multiselect/date/switch), required, options | optionsKind, lockOnEdit, hint }
+ * rowActions / toolbar: { label, show(row), confirm, form:{title,fields,tip,initial(row)}, url(row), method, body(row,form), done }
+ */
+const props = defineProps({
+  title: String, subtitle: { type: String, default: '' }, entityName: { type: String, default: '记录' },
+  endpoint: { type: String, required: true },
+  columns: { type: Array, required: true },
+  filters: { type: Array, default: () => [] },
+  keywordHint: { type: String, default: '' },
+  crud: Boolean, fields: { type: Array, default: () => [] }, defaults: { type: Object, default: () => ({}) },
+  canCreate: { type: Boolean, default: true }, canEdit: { type: Boolean, default: true }, canDelete: { type: Boolean, default: true },
+  rowActions: { type: Array, default: () => [] }, toolbar: { type: Array, default: () => [] },
+  docType: String, exportKey: String, opsWidth: { type: Number, default: 200 }, emptyHint: { type: String, default: '当前没有可查看的数据' },
+  fixedParams: { type: Object, default: () => ({}) }
+})
+
+const rows = ref([]), loading = ref(false), saving = ref(false), keyword = ref('')
+const query = reactive({}), page = reactive({ current: 1, size: 10, total: 0 })
+const visible = ref(false), formRef = ref(), form = reactive({})
+const dlg = ref({ fields: [] }), curRow = ref(null), curAction = ref(null)
+const optCache = reactive({})
+const docVisible = ref(false), docId = ref(null), docTitle = ref('')
+
+const hasOps = computed(() => props.crud || props.rowActions.length > 0)
+
+function optsOf(f) {
+  if (f.options) return f.options
+  if (f.optionsKind) {
+    if (!optCache[f.optionsKind]) {
+      optCache[f.optionsKind] = []
+      http.get('/sc/common/options', { params: { kind: f.optionsKind }, silent: true }).then((d) => { optCache[f.optionsKind] = d }).catch(() => {})
+    }
+    return optCache[f.optionsKind]
+  }
+  return []
+}
+function show(c, row) {
+  const v = row[c.prop]
+  if (c.fmt === 'date') return v ? String(v).slice(0, 10) : '-'
+  if (c.fmt === 'datetime') return fmt(v)
+  if (c.fmt === 'money') return money(v)
+  if (typeof c.fmt === 'function') return c.fmt(v, row)
+  return v === null || v === undefined || v === '' ? '-' : v
+}
+function locked(f) { return f.lockOnEdit && !!form.id }
+
+async function load() {
+  loading.value = true
+  try {
+    const d = await http.get(props.endpoint, { params: { current: page.current, size: page.size, keyword: keyword.value || undefined, ...props.fixedParams, ...query } })
+    rows.value = d.records
+    page.total = d.total
+  } finally { loading.value = false }
+}
+function reload() { page.current = 1; load() }
+
+function openForm(a, row) {
+  curAction.value = a; curRow.value = row
+  dlg.value = { title: a.form?.title || a.title || a.label, fields: a.form?.fields || a.fields || [], tip: a.form?.tip, okText: a.form?.okText }
+  Object.keys(form).forEach((k) => delete form[k])
+  const init = (a.form?.initial || a.initial)
+  Object.assign(form, init ? init(row) : {})
+  visible.value = true
+}
+async function call(a, row, body) {
+  const url = typeof a.url === 'function' ? a.url(row) : a.url
+  const method = a.method || 'post'
+  await http[method](url, body)
+}
+async function runAction(a, row) {
+  if (a.view) {
+    await ElMessageBox.alert(a.view(row).content || '（无内容）', a.view(row).title || a.label, { confirmButtonText: '知道了', customStyle: { whiteSpace: 'pre-wrap' } })
+    return
+  }
+  if (a.form) return openForm(a, row)
+  if (a.confirm) await ElMessageBox.confirm(typeof a.confirm === 'function' ? a.confirm(row) : a.confirm, a.label, { type: a.danger ? 'warning' : 'info' })
+  await call(a, row, a.body ? a.body(row, {}) : {})
+  ElMessage.success(a.okMsg || '操作成功')
+  a.done ? a.done(row) : null
+  load()
+}
+async function submit() {
+  await formRef.value.validate()
+  saving.value = true
+  try {
+    const a = curAction.value
+    const body = a.body ? a.body(curRow.value, { ...form }) : { ...form }
+    await call(a, curRow.value, body)
+    ElMessage.success(a.okMsg || '已保存')
+    visible.value = false
+    load()
+  } finally { saving.value = false }
+}
+async function remove(row) {
+  await ElMessageBox.confirm(`确定删除「${row.name || row.code || row.id}」吗？`, '删除确认', { type: 'warning', confirmButtonText: '确定删除', confirmButtonClass: 'el-button--danger' })
+  await http.delete(`${props.endpoint}/${row.id}`)
+  ElMessage.success('已删除')
+  if (rows.value.length === 1 && page.current > 1) page.current--
+  load()
+}
+function openDoc(row) {
+  docId.value = row.id
+  docTitle.value = row.no || row.code || '单据详情'
+  docVisible.value = true
+}
+
+defineExpose({ reload: load })
+onMounted(load)
+</script>
+
+<style scoped>
+.bar { display: flex; gap: 10px; padding: 12px 16px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; }
+.tbl { padding: 8px 12px 14px; }
+.pager { justify-content: flex-end; margin-top: 12px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.grid .full { grid-column: 1 / -1; }
+.tip { margin: 0 0 12px; color: var(--el-text-color-secondary); font-size: 13px; }
+.hint { font-size: 12px; color: var(--el-text-color-secondary); line-height: 1.4; margin-top: 2px; }
+@media (max-width: 760px) {
+  .bar { padding: 10px 12px; gap: 8px; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .pager { justify-content: center; }
+  .tbl { padding: 6px 4px 10px; }
+}
+</style>

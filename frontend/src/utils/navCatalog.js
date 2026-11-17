@@ -4,7 +4,12 @@ export const BIZ_MENU = [
   { key: 'buyer', title: '采购方', icon: 'ShoppingCart', mod: 'buyer', items: [] },
   { key: 'supplier', title: '供应商', icon: 'Shop', mod: 'supplier', items: [] },
   { key: 'wms', title: '仓储物流', icon: 'Van', mod: 'wms', items: [] },
-  { key: 'admin', title: '业务管理', icon: 'Box', mod: 'admin', items: [] }
+  { key: 'admin', title: '业务管理', icon: 'Box', mod: 'admin', items: [
+    { path: '/admin/suppliers', label: '供应商管理' }, { path: '/admin/quals', label: '资质审核' }, { path: '/admin/categories', label: '物料分类' },
+    { path: '/admin/products', label: '商品管理（SPU）' }, { path: '/admin/skus', label: '商品 SKU' }, { path: '/admin/sku-suppliers', label: '供货关系' },
+    { path: '/admin/warehouses', label: '仓库管理' }, { path: '/admin/locations', label: '库位管理' }, { path: '/admin/flow-rules', label: '流程配置' },
+    { path: '/admin/notices', label: '公告管理' }
+  ] }
 ]
 
 const COLORS = ['#3b82f6', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#ef4444']
@@ -13,6 +18,7 @@ const BIZ_ICON = { buyer: 'ShoppingCart', supplier: 'Shop', wms: 'Van', admin: '
 export const COMMON_CATALOG = [
   { path: '/workflow/todo', label: '审批中心', icon: 'Stamp', color: '#ef4444' },
   { path: '/mail', label: '站内信', icon: 'Message', color: '#7c3aed' },
+  { path: '/notice', label: '公告', icon: 'Bell', color: '#0ea5e9' },
   { path: '/chat', label: '群组空间', icon: 'ChatDotRound', color: '#ec4899' },
   { path: '/cloud', label: '云上云', icon: 'Folder', color: '#f59e0b' },
   { path: '/system/users', label: '用户管理', mod: 'users', icon: 'UserFilled', color: '#64748b' },

@@ -15,6 +15,7 @@
           <el-menu-item index="/nexus">{{ t('Nexus 在线办公') }}</el-menu-item>
           <el-menu-item index="/mail">{{ t('站内信') }}<el-badge v-if="mailUnread > 0" :value="mailUnread" class="todo-badge" /></el-menu-item>
           <el-menu-item index="/chat">{{ t('群组空间') }}<el-badge v-if="chatUnread > 0" :value="chatUnread" class="todo-badge" /></el-menu-item>
+          <el-menu-item index="/notice">{{ t('公告') }}</el-menu-item>
         </el-sub-menu>
         <el-menu-item index="/workflow/todo">
           <el-icon><Bell /></el-icon>
