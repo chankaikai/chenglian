@@ -81,6 +81,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus } from '@element-plus/icons-vue'
+import { useRouter } from 'vue-router'
 import http from '../api/http'
 import ExportButton from './ExportButton.vue'
 import DocView from './DocView.vue'
@@ -106,6 +107,7 @@ const props = defineProps({
   fixedParams: { type: Object, default: () => ({}) }
 })
 
+const router = useRouter()
 const rows = ref([]), loading = ref(false), saving = ref(false), keyword = ref('')
 const query = reactive({}), page = reactive({ current: 1, size: 10, total: 0 })
 const visible = ref(false), formRef = ref(), form = reactive({})
@@ -115,16 +117,19 @@ const docVisible = ref(false), docId = ref(null), docTitle = ref('')
 
 const hasOps = computed(() => props.crud || props.rowActions.length > 0)
 
+function optKey(f) { return f.optionsUrl || (f.optionsKind ? '/sc/common/options?kind=' + f.optionsKind : null) }
 function optsOf(f) {
   if (f.options) return f.options
-  if (f.optionsKind) {
-    if (!optCache[f.optionsKind]) {
-      optCache[f.optionsKind] = []
-      http.get('/sc/common/options', { params: { kind: f.optionsKind }, silent: true }).then((d) => { optCache[f.optionsKind] = d }).catch(() => {})
-    }
-    return optCache[f.optionsKind]
+  const k = optKey(f)
+  return (k && optCache[k]) || []
+}
+// 下拉选项统一在页面加载、打开表单时拉取，渲染时只读缓存
+function loadOpts(fs, force) {
+  for (const f of fs) {
+    const k = optKey(f)
+    if (!k || f.options || (!force && optCache[k])) continue
+    http.get(f.optionsUrl || '/sc/common/options', { params: f.optionsKind ? { kind: f.optionsKind } : undefined, silent: true }).then((d) => { optCache[k] = d }).catch(() => {})
   }
-  return []
 }
 function show(c, row) {
   const v = row[c.prop]
@@ -152,6 +157,7 @@ function openForm(a, row) {
   Object.keys(form).forEach((k) => delete form[k])
   const init = (a.form?.initial || a.initial)
   Object.assign(form, init ? init(row) : {})
+  loadOpts(dlg.value.fields, true)
   visible.value = true
 }
 async function call(a, row, body) {
@@ -160,6 +166,7 @@ async function call(a, row, body) {
   await http[method](url, body)
 }
 async function runAction(a, row) {
+  if (a.to) { router.push(a.to(row)); return }
   if (a.view) {
     await ElMessageBox.alert(a.view(row).content || '（无内容）', a.view(row).title || a.label, { confirmButtonText: '知道了', customStyle: { whiteSpace: 'pre-wrap' } })
     return
@@ -197,7 +204,7 @@ function openDoc(row) {
 }
 
 defineExpose({ reload: load })
-onMounted(load)
+onMounted(() => { loadOpts(props.filters, false); load() })
 </script>
 
 <style scoped>

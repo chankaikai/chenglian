@@ -49,6 +49,21 @@ final class DatasetsBiz {
     }
 
     static void register(List<ExportDataset> l, JdbcTemplate jdbc) {
-        // 业务数据集将在各业务模块版本中登记
+        String[] admin = {"ADMIN"};
+        String md = "主数据", tr = "业务单据";
+        l.add(sql(jdbc, "suppliers", "供应商档案", md, admin, List.of("编码", "名称", "联系人", "电话", "邮箱", "合作状态", "地址", "税号"),
+                "bd_supplier t", "t.deleted=0", "t.code,t.name,t.contact", null,
+                "t.code, t.name, t.contact, t.phone, t.email, t.coop_status, t.address, t.tax_no"));
+        l.add(sql(jdbc, "skus", "商品 SKU", md, admin, List.of("SKU 编码", "商品", "规格", "计量单位", "包装单位", "包装换算", "参考价", "状态"),
+                "bd_sku t JOIN bd_spu p ON p.id=t.spu_id", "t.deleted=0", "t.code,p.name,t.spec", null,
+                "t.code, p.name, t.spec, t.unit, t.pack_unit, t.pack_ratio, t.ref_price, t.status"));
+        l.add(sql(jdbc, "warehouses", "仓库", md, admin, List.of("编码", "名称", "地址", "状态"),
+                "bd_warehouse t", "t.deleted=0", "t.code,t.name", null, "t.code, t.name, t.address, t.status"));
+        l.add(sql(jdbc, "demands", "采购需求", tr, admin, List.of("需求号", "物料", "规格", "数量", "期望交期", "状态", "采购方", "发布时间"),
+                "sc_demand t JOIN bd_sku k ON k.id=t.sku_id JOIN bd_spu p ON p.id=k.spu_id", "t.deleted=0", "t.no,p.name", "t.created_at",
+                "t.no, p.name, k.spec, t.qty, t.expect_date, t.status, t.buyer_name, t.created_at"));
+        l.add(sql(jdbc, "orders", "采购订单", tr, admin, List.of("订单号", "供应商", "采购方", "金额", "交期", "状态", "下单时间"),
+                "sc_order t JOIN bd_supplier s ON s.id=t.supplier_id", "t.deleted=0", "t.no,s.name", "t.created_at",
+                "t.no, s.name, t.buyer_name, t.total_amount, t.delivery_date, t.status, t.created_at"));
     }
 }

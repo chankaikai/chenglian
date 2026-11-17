@@ -38,7 +38,10 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '../../api/http'
 import { fmt } from '../../utils/dict'
+import { useAuth } from '../../stores/auth'
+import { docRoute } from '../../utils/navCatalog'
 const router = useRouter()
+const auth = useAuth()
 const rows = ref([]); const total = ref(0); const current = ref(1); const pageSize = ref(10); const loading = ref(false); const unreadOnly = ref(false)
 async function load() {
   loading.value = true
@@ -51,7 +54,7 @@ function reload() { current.value = 1; load() }
 async function open(row) {
   if (!row.readFlag) await http.post(`/messages/${row.id}/read`)
   if (row.title && row.title.startsWith('轮到你办理')) router.push('/workflow/todo?tab=act')
-  else if (row.docType) router.push('/workflow/todo')
+  else if (row.docType) router.push(docRoute(row.docType, auth.user?.roles || []) || '/workflow/todo')
   else load()
 }
 async function readAll() { await http.post('/messages/read-all'); ElMessage.success('已全部标记为已读'); load() }

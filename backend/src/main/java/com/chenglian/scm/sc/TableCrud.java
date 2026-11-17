@@ -88,12 +88,21 @@ public class TableCrud {
         StringBuilder ph = new StringBuilder();
         for (int i = 0; i < names.size(); i++) ph.append(i == 0 ? "?" : ",?");
         try {
-            jdbc.update("INSERT INTO " + e.table + " (" + String.join(",", names) + ") VALUES (" + ph + ")", vals.toArray());
+            return insertRow("INSERT INTO " + e.table + " (" + String.join(",", names) + ") VALUES (" + ph + ")", vals.toArray());
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new BizException("编码或名称已存在，请换一个");
         }
-        Long id = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
-        return id == null ? 0 : id;
+    }
+
+    private long insertRow(String sql, Object[] args) {
+        org.springframework.jdbc.support.GeneratedKeyHolder kh = new org.springframework.jdbc.support.GeneratedKeyHolder();
+        jdbc.update(con -> {
+            java.sql.PreparedStatement ps = con.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS);
+            for (int i = 0; i < args.length; i++) ps.setObject(i + 1, args[i]);
+            return ps;
+        }, kh);
+        Number k = kh.getKey();
+        return k == null ? 0 : k.longValue();
     }
 
     public void update(Ent e, long id, Map<String, Object> d) {

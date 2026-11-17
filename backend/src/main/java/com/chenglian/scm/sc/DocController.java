@@ -1,0 +1,122 @@
+package com.chenglian.scm.sc;
+
+import com.chenglian.scm.common.BizException;
+import com.chenglian.scm.common.Result;
+import com.chenglian.scm.security.CurrentUser;
+import com.chenglian.scm.workflow.WorkflowService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+
+/**
+ * 通用单据详情：GET /api/sc/common/doc/{type}/{id} → { head:{no,title,status,statusName,tagType,fields:[[标签,值]]}, columns, items, extra:[{title,columns,rows}], approvals }
+ * 各业务单据在这里登记一个 builder；权限按单据归属校验（采购方看自己的、供应商看自己的、仓储和管理员看全部）。
+ */
+@RestController
+@RequestMapping("/api/sc/common/doc")
+@RequiredArgsConstructor
+public class DocController {
+
+    private final Biz biz;
+    private final WorkflowService wf;
+
+    /** 状态码 → {中文, 标签颜色}。和前端 utils/dict.js 保持一致 */
+    static final Map<String, String[]> ORDER_STATUS = new LinkedHashMap<>();
+
+    static {
+        put(ORDER_STATUS, "PENDING_APPROVAL", "审批中", "warning");
+        put(ORDER_STATUS, "APPROVAL_REJECTED", "审批驳回", "danger");
+        put(ORDER_STATUS, "CREATED", "待供应商接单", "warning");
+        put(ORDER_STATUS, "CONFIRMED", "已接单", "");
+        put(ORDER_STATUS, "SUPPLIER_REJECTED", "供应商拒单", "danger");
+        put(ORDER_STATUS, "IN_PRODUCTION", "生产中", "");
+        put(ORDER_STATUS, "PARTIAL_SHIPPED", "部分发货", "");
+        put(ORDER_STATUS, "SHIPPED", "已发货", "");
+        put(ORDER_STATUS, "PARTIAL_RECEIVED", "部分入库", "");
+        put(ORDER_STATUS, "RECEIVED", "已入库待验收", "warning");
+        put(ORDER_STATUS, "ACCEPTED", "已验收", "success");
+        put(ORDER_STATUS, "CLOSED", "已结算", "success");
+        put(ORDER_STATUS, "CANCELLED", "已取消", "info");
+    }
+
+    static void put(Map<String, String[]> m, String k, String name, String tag) {
+        m.put(k, new String[]{name, tag});
+    }
+
+    static final Map<String, String> STAGE = Map.of("PREPARING", "备料", "PRODUCING", "生产中", "QC", "质检中", "PACKING", "包装中", "READY", "待发货");
+
+    @GetMapping("/{type}/{id}")
+    public Result<Map<String, Object>> doc(@PathVariable String type, @PathVariable long id) {
+        Map<String, Object> out;
+        switch (type) {
+            case "ORDER":
+                out = order(id);
+                break;
+            default:
+                throw new BizException("暂不支持查看该类型的单据");
+        }
+        out.put("approvals", wf.history(type, id));
+        return Result.ok(out);
+    }
+
+    static List<Map<String, Object>> cols(String... pairs) {
+        List<Map<String, Object>> l = new ArrayList<>();
+        for (int i = 0; i + 1 < pairs.length; i += 2) {
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("prop", pairs[i]);
+            c.put("label", pairs[i + 1]);
+            l.add(c);
+        }
+        return l;
+    }
+
+    static Map<String, Object> head(String no, String title, Map<String, String[]> dict, Object status, Object... kv) {
+        Map<String, Object> h = new LinkedHashMap<>();
+        h.put("no", no);
+        h.put("title", title);
+        h.put("status", status);
+        String[] d = dict.get(String.valueOf(status));
+        h.put("statusName", d == null ? status : d[0]);
+        h.put("tagType", d == null ? "info" : d[1]);
+        List<List<Object>> f = new ArrayList<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) f.add(Arrays.asList(kv[i], kv[i + 1] == null ? "-" : kv[i + 1]));
+        h.put("fields", f);
+        return h;
+    }
+
+    private Map<String, Object> order(long id) {
+        Map<String, Object> o = biz.one("SELECT t.*, s.name supplier_name, w.name warehouse_name FROM sc_order t JOIN bd_supplier s ON s.id=t.supplier_id JOIN bd_warehouse w ON w.id=t.warehouse_id WHERE t.id=? AND t.deleted=0", "订单不存在", id);
+        checkOrderAccess(o);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("head", head((String) o.get("no"), "采购订单", ORDER_STATUS, o.get("status"),
+                "采购方", o.get("buyer_name"), "供应商", o.get("supplier_name"), "收货仓库", o.get("warehouse_name"), "收货地址", o.get("address"),
+                "交期", o.get("delivery_date"), "订单金额（元）", o.get("total_amount"), "下单时间", String.valueOf(o.get("created_at")).replace('T', ' '),
+                "供应商接单时间", o.get("confirmed_at") == null ? null : String.valueOf(o.get("confirmed_at")).replace('T', ' '),
+                "延期预警", Integer.valueOf(1).equals(o.get("delay_warn")) ? "预计完成时间晚于交期" : null,
+                "原因说明", o.get("reason"), "备注", o.get("remark")));
+        out.put("columns", cols("name", "物料", "spec", "规格", "qty", "数量", "unit", "单位", "price", "单价", "amount", "金额", "shipped", "已发货", "received", "已入库", "accepted", "已验收"));
+        out.put("items", TableCrud.camelRows(biz.jdbc.queryForList("SELECT CONCAT(p.code,' ',p.name) name, k.spec, i.qty+0 qty, k.unit, i.price+0 price, i.amount+0 amount, i.shipped_qty+0 shipped, i.received_qty+0 received, i.accepted_qty+0 accepted "
+                + "FROM sc_order_item i JOIN bd_sku k ON k.id=i.sku_id JOIN bd_spu p ON p.id=k.spu_id WHERE i.order_id=? ORDER BY i.id", id)));
+        List<Map<String, Object>> extra = new ArrayList<>();
+        List<Map<String, Object>> fb = biz.jdbc.queryForList("SELECT stage, expect_finish, exception_note, created_by, created_at FROM sc_prod_feedback WHERE order_id=? ORDER BY id DESC", id);
+        for (Map<String, Object> r : fb) r.put("stage", STAGE.getOrDefault(String.valueOf(r.get("stage")), String.valueOf(r.get("stage"))));
+        Map<String, Object> sec = new LinkedHashMap<>();
+        sec.put("title", "生产反馈");
+        sec.put("columns", cols("stage", "阶段", "expectFinish", "预计完成", "exceptionNote", "异常说明", "createdBy", "反馈人", "createdAt", "反馈时间"));
+        sec.put("rows", TableCrud.camelRows(fb));
+        extra.add(sec);
+        out.put("extra", extra);
+        return out;
+    }
+
+    private void checkOrderAccess(Map<String, Object> o) {
+        if (CurrentUser.has("ADMIN", "WH_ADMIN")) return;
+        if (CurrentUser.has("BUYER") && Biz.user().equals(o.get("buyer"))) return;
+        if (CurrentUser.has("SUPPLIER")) {
+            Long sid = biz.supplierScope();
+            if (sid != null && sid.longValue() == ((Number) o.get("supplier_id")).longValue() && !List.of("PENDING_APPROVAL", "APPROVAL_REJECTED").contains(o.get("status"))) return;
+        }
+        throw new BizException(403, "没有权限查看这张单据");
+    }
+}

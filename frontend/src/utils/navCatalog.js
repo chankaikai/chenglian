@@ -1,8 +1,12 @@
 // 业务菜单：按角色分组，Layout 侧边栏与工作台「快捷入口」共用。
 // mod 对应 menuAccess.MODULES；没有权限的页面不会出现。每个版本往对应分组里追加页面。
 export const BIZ_MENU = [
-  { key: 'buyer', title: '采购方', icon: 'ShoppingCart', mod: 'buyer', items: [] },
-  { key: 'supplier', title: '供应商', icon: 'Shop', mod: 'supplier', items: [] },
+  { key: 'buyer', title: '采购方', icon: 'ShoppingCart', mod: 'buyer', items: [
+    { path: '/buyer/demands', label: '需求管理' }, { path: '/buyer/quotes', label: '报价查看' }, { path: '/buyer/orders', label: '订单管理' }
+  ] },
+  { key: 'supplier', title: '供应商', icon: 'Shop', mod: 'supplier', items: [
+    { path: '/supplier/demands', label: '需求与报价' }, { path: '/supplier/quotes', label: '我的报价' }, { path: '/supplier/orders', label: '订单接收' }
+  ] },
   { key: 'wms', title: '仓储物流', icon: 'Van', mod: 'wms', items: [] },
   { key: 'admin', title: '业务管理', icon: 'Box', mod: 'admin', items: [
     { path: '/admin/suppliers', label: '供应商管理' }, { path: '/admin/quals', label: '资质审核' }, { path: '/admin/categories', label: '物料分类' },
@@ -49,3 +53,10 @@ export const GUIDE = [
   { name: '收货与验收', path: '/buyer/accepts', roles: ['BUYER'], who: '采购方', next: '验收完成后系统自动生成对账单' },
   { name: '对账结算', path: '/supplier/statements', roles: ['SUPPLIER', 'BUYER'], who: '供应商确认，采购方结算', next: '结算完成，流程结束' }
 ]
+
+/** 通知里的单据 → 当前角色该去的页面；没有对应页面时返回 null */
+export function docRoute(docType, roles = []) {
+  const buyer = roles.includes('BUYER'), sup = roles.includes('SUPPLIER'), wms = roles.includes('WH_ADMIN')
+  const t = { DEMAND: [buyer && '/buyer/demands', sup && '/supplier/demands'], ORDER: [buyer && '/buyer/orders', sup && '/supplier/orders'] }[docType]
+  return (t && t.find(Boolean)) || null
+}

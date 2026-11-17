@@ -31,8 +31,19 @@
         </el-table>
       </template>
 
-      <h4>审批记录</h4>
-      <ApprovalTimeline :steps="doc.approvals || []" />
+      <template v-for="x in doc.extra || []" :key="x.title">
+        <template v-if="x.rows && x.rows.length">
+          <h4>{{ x.title }}</h4>
+          <el-table :data="x.rows" size="small" border>
+            <el-table-column v-for="c in x.columns" :key="c.prop" :label="c.label" :min-width="c.minWidth || 90" show-overflow-tooltip>
+              <template #default="{ row }">{{ c.prop.endsWith('At') ? fmt(row[c.prop]) : (row[c.prop] ?? '-') }}</template>
+            </el-table-column>
+          </el-table>
+        </template>
+      </template>
+
+      <h4 v-if="doc.approvals && doc.approvals.length">审批记录</h4>
+      <ApprovalTimeline v-if="doc.approvals && doc.approvals.length" :steps="doc.approvals" />
     </template>
   </div>
 </template>

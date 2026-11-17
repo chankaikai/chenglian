@@ -42,12 +42,6 @@ public class WorkflowController {
         return Result.ok(service.pendingInfo(docType, docId));
     }
 
-    /** 某张单据所在链路：关联单据、当前环节、下一步该谁办 */
-    @GetMapping("/flow")
-    public Result<Map<String, Object>> flow(@RequestParam String kind, @RequestParam Long id) {
-        return Result.ok(guide.flow(kind, id));
-    }
-
     /** 待我办理：审批之外需要本人动手的单据 */
     @GetMapping("/actions")
     public Result<List<Map<String, Object>>> actions() {
