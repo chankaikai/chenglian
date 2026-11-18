@@ -65,5 +65,17 @@ final class DatasetsBiz {
         l.add(sql(jdbc, "orders", "采购订单", tr, admin, List.of("订单号", "供应商", "采购方", "金额", "交期", "状态", "下单时间"),
                 "sc_order t JOIN bd_supplier s ON s.id=t.supplier_id", "t.deleted=0", "t.no,s.name", "t.created_at",
                 "t.no, s.name, t.buyer_name, t.total_amount, t.delivery_date, t.status, t.created_at"));
+        l.add(sql(jdbc, "shipments", "发货单", tr, admin, List.of("发货单号", "订单号", "供应商", "收货仓库", "发货数量", "物流方式", "供应商单号", "状态", "提交时间"),
+                "sc_shipment t JOIN sc_order o ON o.id=t.order_id JOIN bd_supplier s ON s.id=t.supplier_id JOIN bd_warehouse w ON w.id=t.warehouse_id JOIN sc_shipment_item i ON i.shipment_id=t.id",
+                "t.deleted=0", "t.no,o.no,s.name", "t.created_at", "t.no, o.no, s.name, w.name, i.qty, t.ship_method, t.tracking_no, t.status, t.created_at"));
+        l.add(sql(jdbc, "stock", "库存（按批次）", tr, admin, List.of("仓库", "SKU", "物料", "规格", "批次", "数量", "更新时间"),
+                "sc_stock t JOIN bd_warehouse w ON w.id=t.warehouse_id JOIN bd_sku k ON k.id=t.sku_id JOIN bd_spu p ON p.id=k.spu_id", "t.qty<>0", "w.name,k.code,p.name", null,
+                "w.name, k.code, p.name, k.spec, t.batch_no, t.qty, t.updated_at"));
+        l.add(sql(jdbc, "accepts", "验收单", tr, admin, List.of("验收单号", "订单号", "供应商", "实收", "合格", "不合格", "结论", "验收时间"),
+                "sc_accept t JOIN sc_order o ON o.id=t.order_id JOIN bd_supplier s ON s.id=t.supplier_id", "t.deleted=0", "t.no,o.no,s.name", "t.created_at",
+                "t.no, o.no, s.name, t.recv_qty, t.accept_qty, t.reject_qty, t.result, t.created_at"));
+        l.add(sql(jdbc, "statements", "对账单", tr, admin, List.of("对账单号", "订单号", "供应商", "数量", "金额", "发票号", "状态", "生成时间"),
+                "sc_statement t JOIN sc_order o ON o.id=t.order_id JOIN bd_supplier s ON s.id=t.supplier_id", "t.deleted=0", "t.no,o.no,s.name", "t.created_at",
+                "t.no, o.no, s.name, t.qty, t.amount, t.invoice_no, t.status, t.created_at"));
     }
 }
