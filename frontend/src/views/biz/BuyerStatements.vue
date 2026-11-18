@@ -5,17 +5,21 @@
 <script setup>
 import BizPage from '../../components/BizPage.vue'
 import { STMT_STATUS } from '../../utils/dict'
+import { BANK_NAME } from '../../utils/banks'
 const filters = [{ prop: 'status', label: '状态', options: Object.entries(STMT_STATUS).map(([value, v]) => ({ value, label: v[0] })) }]
 const columns = [
   { prop: 'no', label: '对账单号', width: 150, link: true }, { prop: 'orderNo', label: '订单', width: 150 }, { prop: 'supplierName', label: '供应商', minWidth: 120 },
   { prop: 'spuName', label: '物料', minWidth: 120, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') }, { prop: 'qty', label: '数量', width: 80, fmt: (v) => Number(v) }, { prop: 'amount', label: '金额', width: 110, fmt: 'money' },
   { prop: 'invoiceNo', label: '发票号', width: 130 }, { prop: 'status', label: '状态', width: 130, map: STMT_STATUS }, { prop: 'disputeReason', label: '异议原因', minWidth: 130 },
-  { prop: 'payStatus', label: '应付', width: 80, fmt: (v) => (v === 'PAID' ? '已付' : v === 'UNPAID' ? '未付' : '-') }
+  { prop: 'payeeBank', label: '收款账户', width: 160, fmt: (v, r) => (v ? `${v} 尾号${r.payeeTail || '-'}` : '未维护') },
+  { prop: 'payStatus', label: '应付', width: 80, fmt: (v) => (v === 'PAID' ? '已付' : v === 'UNPAID' ? '未付' : '-') }, { prop: 'payBank', label: '付款银行', width: 110, fmt: (v) => BANK_NAME[v] || '-' }, { prop: 'payRef', label: '付款流水号', width: 140 }
 ]
 const actions = [
   { label: '核对', show: (r) => ['PENDING_BUYER', 'DISPUTED'].includes(r.status), url: (r) => `/sc/buyer/statements/${r.id}/verify`,
     form: { title: '核对对账单', tip: '请对照验收数量、订单单价核对对账金额，并录入发票信息。', okText: '提交供应商确认', initial: (r) => ({ invoiceAmount: Number(r.amount) }), fields: [
       { prop: 'invoiceNo', label: '发票号', required: true }, { prop: 'invoiceAmount', label: '发票金额', type: 'number', required: true }] } },
-  { label: '结算', show: (r) => r.status === 'SUPPLIER_CONFIRMED', confirm: (r) => `确认结算对账单 ${r.no}（${r.amount} 元）？`, url: (r) => `/sc/buyer/statements/${r.id}/settle` }
+  { label: '付款结算', show: (r) => r.status === 'SUPPLIER_CONFIRMED', url: (r) => `/sc/buyer/statements/${r.id}/settle`,
+    form: { title: '付款结算', tip: '选择本次付款使用的银行，可填写银行转账流水号方便对账。系统只记录付款信息，不会真正划转资金。', okText: '确认已付款', initial: () => ({ payBank: '' }), fields: [
+      { prop: 'payBank', label: '付款银行', type: 'bank', required: true }, { prop: 'payRef', label: '付款流水号', hint: '选填' }] } }
 ]
 </script>

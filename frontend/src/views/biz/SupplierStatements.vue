@@ -5,11 +5,12 @@
 <script setup>
 import BizPage from '../../components/BizPage.vue'
 import { STMT_STATUS } from '../../utils/dict'
+import { BANK_NAME } from '../../utils/banks'
 const filters = [{ prop: 'status', label: '状态', options: Object.entries(STMT_STATUS).filter(([k]) => k !== 'PENDING_BUYER').map(([value, v]) => ({ value, label: v[0] })) }]
 const columns = [
   { prop: 'no', label: '对账单号', width: 150, link: true }, { prop: 'orderNo', label: '订单', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 120, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') },
   { prop: 'qty', label: '数量', width: 80, fmt: (v) => Number(v) }, { prop: 'amount', label: '金额', width: 110, fmt: 'money' }, { prop: 'invoiceNo', label: '发票号', width: 130 },
-  { prop: 'status', label: '状态', width: 130, map: STMT_STATUS }, { prop: 'payStatus', label: '应付', width: 80, fmt: (v) => (v === 'PAID' ? '已付' : v === 'UNPAID' ? '未付' : '-') }
+  { prop: 'status', label: '状态', width: 130, map: STMT_STATUS }, { prop: 'payStatus', label: '应付', width: 80, fmt: (v) => (v === 'PAID' ? '已付' : v === 'UNPAID' ? '未付' : '-') }, { prop: 'payBank', label: '付款银行', width: 110, fmt: (v) => BANK_NAME[v] || '-' }, { prop: 'payRef', label: '付款流水号', width: 140 }
 ]
 const actions = [
   { label: '确认', show: (r) => r.status === 'PENDING_SUPPLIER', confirm: (r) => `确认对账单 ${r.no}（${r.amount} 元）无误？`, url: (r) => `/sc/supplier/statements/${r.id}/confirm` },

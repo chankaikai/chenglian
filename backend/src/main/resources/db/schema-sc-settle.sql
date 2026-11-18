@@ -80,6 +80,8 @@ CREATE TABLE IF NOT EXISTS sc_payable (
   amount DECIMAL(16,2) NOT NULL,
   status VARCHAR(10) NOT NULL DEFAULT 'UNPAID' COMMENT 'UNPAID/PAID',
   paid_at DATETIME, paid_by VARCHAR(64),
+  pay_bank VARCHAR(20) COMMENT '付款银行代码',
+  pay_ref VARCHAR(60) COMMENT '付款流水号',
   created_at DATETIME,
   UNIQUE KEY uk_pay_stmt (statement_id)
 ) COMMENT='应付账单（供应商确认对账单后生成，采购方结算时置为已付）';

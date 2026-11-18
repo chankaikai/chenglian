@@ -158,7 +158,7 @@ public class SettleController {
 
     // ================= 对账 =================
 
-    static final String ST_SEL = "t.*, o.no order_no, a.no accept_no, s.name supplier_name, p.name spu_name, k.spec, k.unit, y.status pay_status, y.paid_at";
+    static final String ST_SEL = "t.*, o.no order_no, a.no accept_no, s.name supplier_name, p.name spu_name, k.spec, k.unit, y.status pay_status, y.paid_at, y.pay_bank, y.pay_ref, s.bank_name payee_bank, RIGHT(s.bank_account,4) payee_tail";
     static final String ST_FROM = "sc_statement t JOIN sc_order o ON o.id=t.order_id JOIN sc_accept a ON a.id=t.accept_id JOIN bd_supplier s ON s.id=t.supplier_id JOIN bd_sku k ON k.id=a.sku_id JOIN bd_spu p ON p.id=k.spu_id LEFT JOIN sc_payable y ON y.statement_id=t.id";
 
     private Result<Map<String, Object>> statements(Map<String, String> q, boolean buyerSide) {
@@ -188,8 +188,8 @@ public class SettleController {
     }
 
     @PostMapping("/buyer/statements/{id}/settle")
-    public Result<Void> doSettle(@PathVariable long id) {
-        settle.settle(id);
+    public Result<Void> doSettle(@PathVariable long id, @RequestBody(required = false) Map<String, Object> body) {
+        settle.settle(id, body);
         return Result.ok();
     }
 

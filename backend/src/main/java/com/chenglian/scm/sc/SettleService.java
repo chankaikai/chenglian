@@ -113,12 +113,17 @@ public class SettleService {
         biz.notifyUser((String) s.get("buyer"), true, "对账单有异议：" + s.get("no"), reason.strip(), "STATEMENT", id, (String) s.get("no"));
     }
 
+    /** 付款银行代码，与前端 utils/banks.js 保持一致 */
+    static final java.util.Set<String> BANKS = java.util.Set.of("icbc", "abc", "boc", "ccb", "bocom", "psbc", "cmb", "citic", "ceb", "cmbc", "spdb", "cib", "pab", "hxb", "gdb", "other");
+
     @Transactional
-    public void settle(long id) {
+    public void settle(long id, Map<String, Object> body) {
+        String bank = body == null ? null : Biz.str(body, "payBank");
+        if (bank == null || !BANKS.contains(bank)) throw new BizException("请选择付款银行");
         Map<String, Object> s = stmt(id, true);
         if (!"SUPPLIER_CONFIRMED".equals(s.get("status"))) throw new BizException("供应商确认后才能结算");
         biz.jdbc.update("UPDATE sc_statement SET status='SETTLED', settled_at=?, updated_by=?, updated_at=? WHERE id=?", Biz.now(), Biz.user(), Biz.now(), id);
-        biz.jdbc.update("UPDATE sc_payable SET status='PAID', paid_at=?, paid_by=? WHERE statement_id=?", Biz.now(), Biz.user(), id);
+        biz.jdbc.update("UPDATE sc_payable SET status='PAID', paid_at=?, paid_by=?, pay_bank=?, pay_ref=? WHERE statement_id=?", Biz.now(), Biz.user(), bank, Biz.str(body, "payRef"), id);
         biz.notifySupplier(((Number) s.get("supplier_id")).longValue(), false, "对账单已结算：" + s.get("no"), "金额 " + s.get("amount") + " 元", "STATEMENT", id, (String) s.get("no"));
         refreshOrder(((Number) s.get("order_id")).longValue());
     }

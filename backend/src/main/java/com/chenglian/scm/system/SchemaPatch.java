@@ -55,6 +55,12 @@ public class SchemaPatch implements ApplicationRunner {
                 if (n == null || n == 0) jdbc.execute("ALTER TABLE " + tb + " ADD COLUMN ip_region VARCHAR(100) NULL COMMENT 'IP 归属地'");
             } catch (Exception e) { log.warn("{} 补列失败：{}", tb, e.getMessage()); }
         }
+        for (String[] c : new String[][]{{"pay_bank", "VARCHAR(20) NULL COMMENT '付款银行代码'"}, {"pay_ref", "VARCHAR(60) NULL COMMENT '付款流水号'"}}) {   // 应付账单补付款信息
+            try {
+                Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sc_payable' AND COLUMN_NAME=?", Integer.class, c[0]);
+                if (n == null || n == 0) jdbc.execute("ALTER TABLE sc_payable ADD COLUMN " + c[0] + " " + c[1]);
+            } catch (Exception e) { log.warn("sc_payable 补列失败：{}", e.getMessage()); }
+        }
         for (String[] c : ROLE_COLS) {
             Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_role' AND COLUMN_NAME=?", Integer.class, c[0]);
             if (n == null || n == 0) jdbc.execute("ALTER TABLE sys_role ADD COLUMN " + c[0] + " " + c[1]);

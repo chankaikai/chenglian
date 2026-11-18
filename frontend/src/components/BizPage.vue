@@ -53,12 +53,13 @@
     <el-dialog v-model="visible" :title="dlg.title" width="620px" append-to-body :close-on-click-modal="false">
       <p v-if="dlg.tip" class="tip">{{ dlg.tip }}</p>
       <el-form ref="formRef" :model="form" label-position="top" class="grid">
-        <el-form-item v-for="f in dlg.fields" :key="f.prop" :label="f.label" :prop="f.prop" :class="{ full: f.type === 'textarea' || f.full }"
+        <el-form-item v-for="f in dlg.fields" :key="f.prop" :label="f.label" :prop="f.prop" :class="{ full: f.type === 'textarea' || f.type === 'bank' || f.full }"
                       :rules="f.required ? [{ required: true, message: '请填写' + f.label, trigger: ['blur', 'change'] }] : []">
           <el-select v-if="f.type === 'select' || f.type === 'multiselect'" v-model="form[f.prop]" :multiple="f.type === 'multiselect'" filterable clearable
                      :disabled="locked(f)" style="width: 100%">
             <el-option v-for="o in optsOf(f)" :key="o.value" :label="o.label" :value="o.value" />
           </el-select>
+          <BankPicker v-else-if="f.type === 'bank'" v-model="form[f.prop]" />
           <el-input-number v-else-if="f.type === 'number'" v-model="form[f.prop]" :min="f.min ?? 0" :precision="f.precision ?? 2" controls-position="right" style="width: 100%" />
           <el-date-picker v-else-if="f.type === 'date'" v-model="form[f.prop]" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
           <el-switch v-else-if="f.type === 'switch'" v-model="form[f.prop]" :active-value="1" :inactive-value="0" />
@@ -91,6 +92,7 @@ import http from '../api/http'
 import ExportButton from './ExportButton.vue'
 import DocView from './DocView.vue'
 import PhotoWall from './PhotoWall.vue'
+import BankPicker from './BankPicker.vue'
 import { label, tagType, fmt, money } from '../utils/dict'
 
 /**
