@@ -9,13 +9,13 @@ export const BIZ_MENU = [
   ] },
   { key: 'wms', title: '仓储物流', icon: 'Van', mod: 'wms', items: [
     { path: '/wms/shipments', label: '发货与物流' }, { path: '/wms/inbounds', label: '入库管理' }, { path: '/wms/outbounds', label: '出库管理' }, { path: '/wms/stock', label: '库存管理' },
-    { path: '/wms/txns', label: '库存流水' }, { path: '/wms/limits', label: '库存上下限' }, { path: '/wms/returns', label: '退货出库' }, { path: '/wms/exceptions', label: '异常处理' }
+    { path: '/wms/txns', label: '库存流水' }, { path: '/wms/limits', label: '库存上下限' }, { path: '/wms/returns', label: '退货出库' }, { path: '/wms/counts', label: '库存盘点' }, { path: '/wms/exceptions', label: '异常处理' }
   ] },
   { key: 'admin', title: '业务管理', icon: 'Box', mod: 'admin', items: [
     { path: '/admin/suppliers', label: '供应商管理' }, { path: '/admin/quals', label: '资质审核' }, { path: '/admin/categories', label: '物料分类' },
     { path: '/admin/products', label: '商品管理（SPU）' }, { path: '/admin/skus', label: '商品 SKU' }, { path: '/admin/sku-suppliers', label: '供货关系' },
     { path: '/admin/warehouses', label: '仓库管理' }, { path: '/admin/locations', label: '库位管理' }, { path: '/admin/flow-rules', label: '流程配置' },
-    { path: '/admin/notices', label: '公告管理' }
+    { path: '/admin/notices', label: '公告管理' }, { path: '/admin/board', label: '数据看板' }
   ] }
 ]
 
@@ -42,7 +42,7 @@ export function buildCatalog() {
 export const NAV_CATALOG = buildCatalog()
 
 export const DEFAULT_LAYOUT = {
-  widgets: [{ id: 'w-kpi', type: 'kpi' }, { id: 'w-todo', type: 'todo' }, { id: 'w-quick', type: 'shortcuts' }, { id: 'w-board', type: 'board' }, { id: 'w-guide', type: 'guide' }, { id: 'w-counts', type: 'counts' }],
+  widgets: [{ id: 'w-kpi', type: 'kpi' }, { id: 'w-biz', type: 'biz' }, { id: 'w-todo', type: 'todo' }, { id: 'w-quick', type: 'shortcuts' }, { id: 'w-board', type: 'board' }, { id: 'w-guide', type: 'guide' }, { id: 'w-counts', type: 'counts' }],
   shortcuts: []
 }
 

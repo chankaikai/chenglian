@@ -10,12 +10,15 @@ import java.util.*;
 @Service
 public class BoardService {
 
-    private record Stage(String key, String name, String table, String noCol, String route) {}
+    private record Stage(String key, String name, String table, String noCol, String route, String active) {}
 
-    private static final List<Stage> STAGES = List.of();   // 各业务环节随版本在此登记
+    private static final List<Stage> STAGES = List.of(
+            new Stage("demand", "采购需求", "sc_demand", "no", "/buyer/demands", "status IN ('PENDING_RESPONSE','QUOTED','CONFIRMED')"),
+            new Stage("order", "采购订单", "sc_order", "no", "/buyer/orders", "status IN ('PENDING_APPROVAL','CREATED','APPROVAL_REJECTED','SUPPLIER_REJECTED')"),
+            new Stage("shipment", "发货物流", "sc_shipment", "no", "/wms/shipments", "status IN ('PENDING_REVIEW','REVIEWED','ARRIVED')"),
+            new Stage("return", "退换货", "sc_return", "no", "/buyer/returns", "status IN ('PENDING_APPROVAL','APPLIED','REISSUING','REFUNDING')"),
+            new Stage("statement", "对账结算", "sc_statement", "no", "/buyer/statements", "status IN ('PENDING_BUYER','PENDING_SUPPLIER','DISPUTED','SUPPLIER_CONFIRMED')"));
 
-    /** 进行中：待审批、待处理类状态 */
-    private static final String ACTIVE = "(status LIKE 'WAITING%' OR status LIKE 'PENDING%' OR status IN ('IN_PROGRESS','ISSUING'))";
 
     private final JdbcTemplate jdbc;
     private final double slaHours;
@@ -33,9 +36,9 @@ public class BoardService {
         for (Stage s : STAGES) {
             String t = s.table();
             long total = count("SELECT COUNT(*) FROM " + t + " WHERE deleted=0");
-            long active = count("SELECT COUNT(*) FROM " + t + " WHERE deleted=0 AND " + ACTIVE);
+            long active = count("SELECT COUNT(*) FROM " + t + " WHERE deleted=0 AND " + "(" + s.active() + ")");
             String ts = "COALESCE(updated_at, created_at)";
-            long overdue = count("SELECT COUNT(*) FROM " + t + " WHERE deleted=0 AND " + ACTIVE
+            long overdue = count("SELECT COUNT(*) FROM " + t + " WHERE deleted=0 AND " + "(" + s.active() + ")"
                     + " AND " + ts + " < DATE_SUB(NOW(), INTERVAL " + slaMinutes + " MINUTE)");
             long today = count("SELECT COUNT(*) FROM " + t + " WHERE deleted=0 AND DATE(created_at)=CURDATE()");
             Map<String, Object> m = new LinkedHashMap<>();
@@ -49,7 +52,7 @@ public class BoardService {
             stages.add(m);
             stuck.addAll(jdbc.queryForList("SELECT '" + s.name() + "' AS stage, " + s.noCol() + " AS docNo, status, "
                     + "TIMESTAMPDIFF(MINUTE, " + ts + ", NOW()) AS waitMinutes, '" + s.route() + "' AS route FROM " + t
-                    + " WHERE deleted=0 AND " + ACTIVE + " AND " + ts + " < DATE_SUB(NOW(), INTERVAL " + slaMinutes
+                    + " WHERE deleted=0 AND " + "(" + s.active() + ")" + " AND " + ts + " < DATE_SUB(NOW(), INTERVAL " + slaMinutes
                     + " MINUTE) ORDER BY " + ts + " LIMIT 10"));
         }
         stuck.sort((a, b) -> Long.compare(((Number) b.get("waitMinutes")).longValue(), ((Number) a.get("waitMinutes")).longValue()));

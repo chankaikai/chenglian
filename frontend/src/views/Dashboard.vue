@@ -32,6 +32,15 @@
           </div>
         </section>
 
+        <!-- 业务指标：按角色显示各环节待办数量 -->
+        <section v-else-if="w.type === 'biz'" class="glass box w12">
+          <div class="bh"><b>业务指标</b></div>
+          <div class="bizk">
+            <div v-for="k in bizKpis" :key="k.label" class="bk glass-hover" :class="{ hot: k.value > 0 && /待|异常|低于/.test(k.label) }" @click="$router.push(k.to)"><b>{{ k.value }}</b><small>{{ k.label }}</small></div>
+            <span v-if="!bizKpis.length" class="empty">暂无业务指标</span>
+          </div>
+        </section>
+
         <!-- 今日待办 -->
         <section v-else-if="w.type === 'todo'" class="glass box w8">
           <div class="bh"><b>今日待办</b><span class="bh-r"><el-select v-model="pageRows" size="small" class="rows-sel" @change="saveRows"><el-option v-for="n in ROW_OPTS" :key="n" :label="`${n} 行`" :value="n" /></el-select><el-button text type="primary" @click="$router.push('/workflow/todo')">审批中心</el-button></span></div>
@@ -142,7 +151,7 @@ const today = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: '
 const clone = (o) => JSON.parse(JSON.stringify(o))
 const layout = reactive(clone(DEFAULT_LAYOUT))
 const drawer = ref(false), saving = ref(false)
-const acts = ref([])
+const acts = ref([]), bizKpis = ref([])
 const todo = ref([]), mailUnread = ref(0), chatUnread = ref(0)
 const counts = reactive({ spus: '-', suppliers: '-', warehouses: '-', users: '-' })
 let timer = null
@@ -204,6 +213,7 @@ const addable = computed(() => {
   const l = [
     { k: 'todo', name: '今日待办', w: { type: 'todo' } },
     { k: 'kpi', name: '数据概览', w: { type: 'kpi' } },
+    { k: 'biz', name: '业务指标', w: { type: 'biz' } },
     { k: 'board', name: '主链路看板', w: { type: 'board' } },
     { k: 'shortcuts', name: '快捷入口', w: { type: 'shortcuts' } },
     { k: 'guide', name: '供应链协同流程指引', w: { type: 'guide' } }
@@ -213,7 +223,7 @@ const addable = computed(() => {
   return l
 })
 const wName = (w) => w.type === 'doc' ? '待审批 · ' + (DOC_TYPE[w.docType] || w.docType)
-  : { kpi: '数据概览', todo: '今日待办', board: '主链路看板', shortcuts: '快捷入口', guide: '供应链协同流程指引', counts: '基础数据统计' }[w.type] || w.type
+  : { kpi: '数据概览', biz: '业务指标', todo: '今日待办', board: '主链路看板', shortcuts: '快捷入口', guide: '供应链协同流程指引', counts: '基础数据统计' }[w.type] || w.type
 function add(a) { layout.widgets.push({ id: 'w' + Date.now() + Math.random().toString(36).slice(2, 5), ...a.w }) }
 function move(i, d) { const a = layout.widgets; const [x] = a.splice(i, 1); a.splice(i + d, 0, x) }
 function reset() { Object.assign(layout, clone(DEFAULT_LAYOUT)) }
@@ -240,8 +250,10 @@ onMounted(async () => {
       if (Array.isArray(o.widgets)) { layout.widgets = o.widgets; layout.shortcuts = Array.isArray(o.shortcuts) ? o.shortcuts : [] }
     }
   } catch { /* 用默认布局 */ }
+  const loadBiz = () => http.get('/sc/common/summary', { silent: true }).then((d) => { bizKpis.value = d || [] }).catch(() => {})
+  loadBiz()
   loadData()
-  timer = setInterval(() => { if (!document.hidden) loadData() }, 30000)
+  timer = setInterval(() => { if (!document.hidden) { loadData(); loadBiz() } }, 30000)
   if (auth.canSee('admin')) {
     const urls = { spus: '/sc/admin/spu', suppliers: '/sc/admin/supplier', warehouses: '/sc/admin/warehouse', users: '/system/users' }
     await Promise.all(Object.keys(urls).map(async (k) => {
@@ -275,6 +287,11 @@ onBeforeUnmount(() => clearInterval(timer))
 .lg { list-style: none; margin: 0; padding: 0; font-size: 12.5px; flex: 1; }
 .lg li { display: flex; align-items: center; gap: 6px; padding: 3px 0; color: var(--text-2); }
 .lg i { width: 8px; height: 8px; border-radius: 50%; } .lg b { margin-left: auto; color: var(--text); }
+.bizk { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.bk { cursor: pointer; padding: 12px 14px; border-radius: 10px; background: var(--el-fill-color-light); }
+.bk b { display: block; font-size: 26px; line-height: 1.2; }
+.bk small { color: var(--text-2); }
+.bk.hot b { color: var(--el-color-danger); }
 .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .kpi { position: relative; overflow: hidden; }

@@ -2,7 +2,7 @@
   <div v-loading="loading">
     <div class="glass head">
       <div>
-        <b>需求 → 报价 → 订单 → 发货 → 验收 → 对账结算</b>
+        <b>需求 → 订单 → 发货物流 → 退换货 → 对账结算</b>
         <span class="sub">超过 {{ data.slaHours }} 小时未处理的进行中单据记为「卡点」，每 30 秒自动刷新</span>
       </div>
       <el-button :icon="Refresh" @click="load">刷新</el-button>
