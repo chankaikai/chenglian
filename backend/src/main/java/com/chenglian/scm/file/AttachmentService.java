@@ -53,6 +53,20 @@ public class AttachmentService {
         Kind k = kind(type);
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM " + k.table() + " WHERE id=?", Integer.class, id);
         if (n == null || n == 0) throw new BizException(404, "单据不存在");
+        checkOwner(type, id);
+    }
+
+    /** 采购方只能动自己的单据附件，供应商只能动关联到自己的单据附件；仓储和管理员不限 */
+    private void checkOwner(String type, Long id) {
+        if (CurrentUser.has("ADMIN", "WH_ADMIN")) return;
+        Kind k = kind(type);
+        Map<String, Object> row = jdbc.queryForMap("SELECT supplier_id, buyer FROM " + k.table() + " WHERE id=?", id);
+        if (CurrentUser.has("BUYER") && CurrentUser.get().getUsername().equals(row.get("buyer"))) return;
+        if (CurrentUser.has("SUPPLIER") && row.get("supplier_id") != null) {
+            List<Long> mine = jdbc.queryForList("SELECT supplier_id FROM sys_user WHERE id=? AND supplier_id IS NOT NULL", Long.class, CurrentUser.get().getUserId());
+            if (!mine.isEmpty() && mine.get(0).longValue() == ((Number) row.get("supplier_id")).longValue()) return;
+        }
+        throw new BizException(403, "没有权限查看或修改这张单据的附件");
     }
 
     public List<Attachment> list(String type, Long id) {
@@ -106,6 +120,7 @@ public class AttachmentService {
             throw new BizException(404, "附件不存在");
         }
         CurrentUser.require(ALL);
+        checkOwner(a.getBizType(), a.getBizId());
         return a;
     }
 

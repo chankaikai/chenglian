@@ -31,6 +31,7 @@ spring:
         - classpath:db/schema-core.sql
         - classpath:db/schema-sc-master.sql
         - classpath:db/schema-sc-trade.sql
+        - classpath:db/schema-sc-fulfill.sql
         - classpath:db/schema-v0.9.sql
         - classpath:db/schema-v0.11.sql
         - classpath:db/schema-v0.14.sql

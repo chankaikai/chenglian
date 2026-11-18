@@ -2,12 +2,15 @@
 // mod 对应 menuAccess.MODULES；没有权限的页面不会出现。每个版本往对应分组里追加页面。
 export const BIZ_MENU = [
   { key: 'buyer', title: '采购方', icon: 'ShoppingCart', mod: 'buyer', items: [
-    { path: '/buyer/demands', label: '需求管理' }, { path: '/buyer/quotes', label: '报价查看' }, { path: '/buyer/orders', label: '订单管理' }
+    { path: '/buyer/demands', label: '需求管理' }, { path: '/buyer/quotes', label: '报价查看' }, { path: '/buyer/orders', label: '订单管理' }, { path: '/buyer/shipments', label: '物流追踪' }
   ] },
   { key: 'supplier', title: '供应商', icon: 'Shop', mod: 'supplier', items: [
-    { path: '/supplier/demands', label: '需求与报价' }, { path: '/supplier/quotes', label: '我的报价' }, { path: '/supplier/orders', label: '订单接收' }
+    { path: '/supplier/demands', label: '需求与报价' }, { path: '/supplier/quotes', label: '我的报价' }, { path: '/supplier/orders', label: '订单接收' }, { path: '/supplier/shipments', label: '发货管理' }
   ] },
-  { key: 'wms', title: '仓储物流', icon: 'Van', mod: 'wms', items: [] },
+  { key: 'wms', title: '仓储物流', icon: 'Van', mod: 'wms', items: [
+    { path: '/wms/shipments', label: '发货与物流' }, { path: '/wms/inbounds', label: '入库管理' }, { path: '/wms/outbounds', label: '出库管理' }, { path: '/wms/stock', label: '库存管理' },
+    { path: '/wms/txns', label: '库存流水' }, { path: '/wms/limits', label: '库存上下限' }, { path: '/wms/exceptions', label: '异常处理' }
+  ] },
   { key: 'admin', title: '业务管理', icon: 'Box', mod: 'admin', items: [
     { path: '/admin/suppliers', label: '供应商管理' }, { path: '/admin/quals', label: '资质审核' }, { path: '/admin/categories', label: '物料分类' },
     { path: '/admin/products', label: '商品管理（SPU）' }, { path: '/admin/skus', label: '商品 SKU' }, { path: '/admin/sku-suppliers', label: '供货关系' },
@@ -57,6 +60,6 @@ export const GUIDE = [
 /** 通知里的单据 → 当前角色该去的页面；没有对应页面时返回 null */
 export function docRoute(docType, roles = []) {
   const buyer = roles.includes('BUYER'), sup = roles.includes('SUPPLIER'), wms = roles.includes('WH_ADMIN')
-  const t = { DEMAND: [buyer && '/buyer/demands', sup && '/supplier/demands'], ORDER: [buyer && '/buyer/orders', sup && '/supplier/orders'] }[docType]
+  const t = { DEMAND: [buyer && '/buyer/demands', sup && '/supplier/demands'], ORDER: [buyer && '/buyer/orders', sup && '/supplier/orders'], SHIPMENT: [buyer && '/buyer/shipments', sup && '/supplier/shipments', wms && '/wms/shipments'] }[docType]
   return (t && t.find(Boolean)) || null
 }

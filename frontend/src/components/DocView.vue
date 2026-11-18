@@ -31,6 +31,11 @@
         </el-table>
       </template>
 
+      <template v-if="doc.photos">
+        <h4>照片</h4>
+        <PhotoWall :type="doc.photos.type" :biz-id="Number(doc.photos.id)" />
+      </template>
+
       <template v-for="x in doc.extra || []" :key="x.title">
         <template v-if="x.rows && x.rows.length">
           <h4>{{ x.title }}</h4>
@@ -54,6 +59,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuth } from '../stores/auth'
 import http from '../api/http'
 import ApprovalTimeline from './ApprovalTimeline.vue'
+import PhotoWall from './PhotoWall.vue'
 import { printDoc } from '../utils/print'
 import { STEP_STATUS, label, fmt } from '../utils/dict'
 

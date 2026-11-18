@@ -187,4 +187,20 @@ public class BuyerController {
         orders.reschedule(id, Biz.date(body, "deliveryDate", "新交期"));
         return Result.ok();
     }
+
+    // ---------------- 物流追踪 ----------------
+
+    @GetMapping("/shipments")
+    public Result<Map<String, Object>> shipments(@RequestParam Map<String, String> q) {
+        List<String> c = new ArrayList<>(List.of("t.deleted=0", "t.status NOT IN ('PENDING_REVIEW','REVIEW_REJECTED','CANCELLED')"));
+        List<Object> a = new ArrayList<>();
+        String me = biz.buyerScope();
+        if (me != null) {
+            c.add("t.buyer=?");
+            a.add(me);
+        }
+        Biz.eq(c, a, q, "status", "t.status");
+        Biz.like(c, a, q.get("keyword"), "t.no", "o.no", "s.name", "t.tracking_no", "l.no");
+        return Result.ok(biz.page(WmsController.SHIP_SELECT, WmsController.SHIP_FROM, c, a, "t.id DESC", q));
+    }
 }

@@ -25,6 +25,7 @@ public class MasterEntities {
         add(location());
         add(flowRule());
         add(notice());
+        add(stockLimit());
     }
 
     public Ent get(String key) {
@@ -180,6 +181,21 @@ public class MasterEntities {
         e.check = (d, id) -> {
             oneOf(TableCrud.pick(d, "target_role"), "发布对象", "ADMIN", "BUYER", "SUPPLIER", "WH_ADMIN");
             oneOf(TableCrud.pick(d, "status"), "状态", "PUBLISHED", "OFFLINE");
+        };
+        return e;
+    }
+
+    private Ent stockLimit() {
+        Ent e = new Ent("stock-limit", "sc_stock_limit");
+        e.col("warehouse_id", 'I', true, "仓库").col("sku_id", 'I', true, "物料").col("min_qty", 'N', false, "库存下限").col("max_qty", 'N', false, "库存上限");
+        e.joined("t.*, w.name warehouse_name, k.code sku_code, p.name spu_name, k.spec",
+                "sc_stock_limit t JOIN bd_warehouse w ON w.id=t.warehouse_id JOIN bd_sku k ON k.id=t.sku_id JOIN bd_spu p ON p.id=k.spu_id");
+        e.kw("w.name", "k.code", "p.name").filter("warehouse_id", "sku_id");
+        e.roles = new String[]{"ADMIN", "WH_ADMIN"};
+        e.check = (d, id) -> {
+            Object mn = TableCrud.pick(d, "min_qty"), mx = TableCrud.pick(d, "max_qty");
+            if (mn == null || mx == null || String.valueOf(mn).isBlank() || String.valueOf(mx).isBlank()) return;
+            if (Double.parseDouble(String.valueOf(mn)) > Double.parseDouble(String.valueOf(mx))) throw new BizException("库存下限不能大于上限");
         };
         return e;
     }

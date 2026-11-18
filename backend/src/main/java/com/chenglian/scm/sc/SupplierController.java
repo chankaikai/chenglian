@@ -18,6 +18,7 @@ public class SupplierController {
 
     private final Biz biz;
     private final OrderService orders;
+    private final FulfillService fulfill;
 
     // ---------------- 需求与报价 ----------------
 
@@ -131,6 +132,46 @@ public class SupplierController {
     @PostMapping("/orders/{id}/feedback")
     public Result<Void> feedback(@PathVariable long id, @RequestBody Map<String, Object> body) {
         orders.feedback(id, body);
+        return Result.ok();
+    }
+
+    // ---------------- 发货 ----------------
+
+    @GetMapping("/shipments")
+    public Result<Map<String, Object>> shipments(@RequestParam Map<String, String> q) {
+        Long sid = biz.supplierScope();
+        List<String> c = new ArrayList<>(List.of("t.deleted=0"));
+        List<Object> a = new ArrayList<>();
+        if (sid != null) {
+            c.add("t.supplier_id=?");
+            a.add(sid);
+        }
+        Biz.eq(c, a, q, "status", "t.status");
+        Biz.like(c, a, q.get("keyword"), "t.no", "o.no", "t.tracking_no");
+        return Result.ok(biz.page(WmsController.SHIP_SELECT, WmsController.SHIP_FROM, c, a, "t.id DESC", q));
+    }
+
+    /** 还有未发数量、可以提交发货申请的订单下拉 */
+    @GetMapping("/shippable-orders")
+    public Result<List<Map<String, Object>>> shippable() {
+        Long sid = biz.supplierScope();
+        String sql = "SELECT t.id value, CONCAT(t.no,'  ',p.name,IFNULL(CONCAT(' ',k.spec),''),'  未发 ',(i.qty-i.shipped_qty)+0,k.unit) label FROM sc_order t JOIN sc_order_item i ON i.order_id=t.id "
+                + "JOIN bd_sku k ON k.id=i.sku_id JOIN bd_spu p ON p.id=k.spu_id WHERE t.deleted=0 AND t.status IN ('CONFIRMED','IN_PRODUCTION','PARTIAL_SHIPPED','SHIPPED','PARTIAL_RECEIVED') "
+                + "AND i.qty>i.shipped_qty" + (sid == null ? "" : " AND t.supplier_id=?") + " ORDER BY t.id DESC";
+        return Result.ok(sid == null ? biz.jdbc.queryForList(sql) : biz.jdbc.queryForList(sql, sid));
+    }
+
+    @PostMapping("/shipments")
+    public Result<Map<String, Object>> createShipment(@RequestBody Map<String, Object> body) {
+        long id = fulfill.createShipment(body);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", id);
+        return Result.ok(out);
+    }
+
+    @PostMapping("/shipments/{id}/cancel")
+    public Result<Void> cancelShipment(@PathVariable long id) {
+        fulfill.cancelShipment(id);
         return Result.ok();
     }
 }

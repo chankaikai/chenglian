@@ -37,6 +37,9 @@ public class CommonController {
             case "warehouse":
                 sql = "SELECT id value, CONCAT(code,' ',name) label FROM bd_warehouse WHERE deleted=0 AND status='ENABLED' ORDER BY code";
                 break;
+            case "location":
+                sql = "SELECT l.id value, CONCAT(w.name,' / ',l.code) label FROM bd_location l JOIN bd_warehouse w ON w.id=l.warehouse_id WHERE l.deleted=0 ORDER BY w.code, l.code";
+                break;
             case "supplierUser":
                 CurrentUser.require("ADMIN");
                 sql = roleUsers("SUPPLIER");

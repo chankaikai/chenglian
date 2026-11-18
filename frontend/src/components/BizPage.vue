@@ -71,6 +71,10 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="photoVisible" :title="photoCfg.title || '照片'" width="520px" append-to-body>
+      <PhotoWall v-if="photoVisible" :type="photoCfg.type" :biz-id="Number(photoRow.id)" :editable="photoCfg.editable ? photoCfg.editable(photoRow) : false" />
+    </el-dialog>
+
     <el-drawer v-model="docVisible" :title="docTitle" size="min(820px, 96vw)" append-to-body>
       <DocView v-if="docVisible" :type="docType" :id="docId" />
     </el-drawer>
@@ -85,6 +89,7 @@ import { useRouter } from 'vue-router'
 import http from '../api/http'
 import ExportButton from './ExportButton.vue'
 import DocView from './DocView.vue'
+import PhotoWall from './PhotoWall.vue'
 import { label, tagType, fmt, money } from '../utils/dict'
 
 /**
@@ -113,6 +118,7 @@ const query = reactive({}), page = reactive({ current: 1, size: 10, total: 0 })
 const visible = ref(false), formRef = ref(), form = reactive({})
 const dlg = ref({ fields: [] }), curRow = ref(null), curAction = ref(null)
 const optCache = reactive({})
+const photoVisible = ref(false), photoCfg = ref({}), photoRow = ref({})
 const docVisible = ref(false), docId = ref(null), docTitle = ref('')
 
 const hasOps = computed(() => props.crud || props.rowActions.length > 0)
@@ -167,6 +173,7 @@ async function call(a, row, body) {
 }
 async function runAction(a, row) {
   if (a.to) { router.push(a.to(row)); return }
+  if (a.photos) { photoCfg.value = { title: a.label, ...a.photos }; photoRow.value = row; photoVisible.value = true; return }
   if (a.view) {
     await ElMessageBox.alert(a.view(row).content || '（无内容）', a.view(row).title || a.label, { confirmButtonText: '知道了', customStyle: { whiteSpace: 'pre-wrap' } })
     return

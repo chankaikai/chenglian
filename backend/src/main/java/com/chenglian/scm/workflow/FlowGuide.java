@@ -28,7 +28,7 @@ public class FlowGuide {
 
     /** 单据类型 → 表:单号列 */
     private static final Map<String, String> TABLE = Map.of(
-            "DEMAND", "sc_demand:no", "ORDER", "sc_order:no");
+            "DEMAND", "sc_demand:no", "ORDER", "sc_order:no", "SHIPMENT", "sc_shipment:no");
 
     private static final String RELATED = "EXISTS (SELECT 1 FROM bd_sku_supplier ss WHERE ss.sku_id=t.sku_id AND ss.supplier_id={SID} AND ss.deleted=0)";
 
@@ -47,7 +47,15 @@ public class FlowGuide {
             new Entry("ORDER", "采购订单", "APPROVAL_REJECTED", "BUYER", "t.buyer={USER}",
                     "订单审批被驳回，请按驳回原因处理后重新提交，或取消订单", "重新提交后再次审批", "/buyer/orders"),
             new Entry("ORDER", "采购订单", "SUPPLIER_REJECTED", "BUYER", "t.buyer={USER}",
-                    "供应商拒绝接单，请到报价查看改选其他供应商的报价，或取消订单", "改选后重新生成订单", "/buyer/orders"));
+                    "供应商拒绝接单，请到报价查看改选其他供应商的报价，或取消订单", "改选后重新生成订单", "/buyer/orders"),
+            new Entry("SHIPMENT", "发货单", "PENDING_REVIEW", "WH_ADMIN", "1=1",
+                    "供应商提交了发货申请，请审核数量、物流方式和照片", "通过后生成物流单发运", "/wms/shipments"),
+            new Entry("SHIPMENT", "发货单", "REVIEWED", "WH_ADMIN", "1=1",
+                    "发货申请已审核通过，请生成物流单并发运", "发运后采购方可追踪在途", "/wms/shipments"),
+            new Entry("SHIPMENT", "发货单", "IN_TRANSIT,ARRIVED", "WH_ADMIN", "1=1",
+                    "货物在途或已到达，请跟踪节点，到达后做收货确认", "收货确认后自动入库并通知采购方验收", "/wms/shipments"),
+            new Entry("SHIPMENT", "发货单", "REVIEW_REJECTED", "SUPPLIER", "t.supplier_id={SID}",
+                    "发货申请被仓储驳回，请按原因修改后重新提交，或撤销", "重新提交后再次审核", "/supplier/shipments"));
 
     /** 审批以外、需要本人动手办理的单据 */
     public List<Map<String, Object>> actions(LoginUser u) {

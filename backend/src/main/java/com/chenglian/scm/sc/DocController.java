@@ -44,6 +44,20 @@ public class DocController {
         m.put(k, new String[]{name, tag});
     }
 
+    static final Map<String, String[]> SHIP_STATUS = new LinkedHashMap<>();
+
+    static {
+        put(SHIP_STATUS, "PENDING_REVIEW", "待仓储审核", "warning");
+        put(SHIP_STATUS, "REVIEW_REJECTED", "审核未通过", "danger");
+        put(SHIP_STATUS, "REVIEWED", "已审核待发运", "");
+        put(SHIP_STATUS, "IN_TRANSIT", "运输中", "");
+        put(SHIP_STATUS, "ARRIVED", "已到达待签收", "warning");
+        put(SHIP_STATUS, "SIGNED", "已签收", "success");
+        put(SHIP_STATUS, "CANCELLED", "已撤销", "info");
+    }
+
+    static final Map<String, String> NODE = Map.of("DISPATCH", "发车", "TRANSIT", "中转", "ARRIVE", "到达", "DELAY", "延迟", "SIGN", "签收");
+    static final Map<String, String> METHOD = Map.of("EXPRESS", "快递", "LTL", "零担物流", "FTL", "整车运输", "SELF", "自提", "OTHER", "其他");
     static final Map<String, String> STAGE = Map.of("PREPARING", "备料", "PRODUCING", "生产中", "QC", "质检中", "PACKING", "包装中", "READY", "待发货");
 
     @GetMapping("/{type}/{id}")
@@ -52,6 +66,9 @@ public class DocController {
         switch (type) {
             case "ORDER":
                 out = order(id);
+                break;
+            case "SHIPMENT":
+                out = shipment(id);
                 break;
             default:
                 throw new BizException("暂不支持查看该类型的单据");
@@ -107,6 +124,38 @@ public class DocController {
         sec.put("rows", TableCrud.camelRows(fb));
         extra.add(sec);
         out.put("extra", extra);
+        return out;
+    }
+
+    private Map<String, Object> shipment(long id) {
+        Map<String, Object> s = biz.one("SELECT t.*, o.no order_no, sp.name supplier_name, w.name warehouse_name, l.no logistics_no, l.carrier, l.vehicle_no, l.driver, l.driver_phone, l.plan_arrive_date, l.delay_reason "
+                + "FROM sc_shipment t JOIN sc_order o ON o.id=t.order_id JOIN bd_supplier sp ON sp.id=t.supplier_id JOIN bd_warehouse w ON w.id=t.warehouse_id LEFT JOIN sc_logistics l ON l.id=t.logistics_id WHERE t.id=? AND t.deleted=0", "发货单不存在", id);
+        if (!CurrentUser.has("ADMIN", "WH_ADMIN")) {
+            boolean ok = false;
+            if (CurrentUser.has("BUYER") && Biz.user().equals(s.get("buyer")) && !List.of("PENDING_REVIEW", "REVIEW_REJECTED", "CANCELLED").contains(s.get("status"))) ok = true;
+            if (CurrentUser.has("SUPPLIER")) {
+                Long sid = biz.supplierScope();
+                if (sid != null && sid.longValue() == ((Number) s.get("supplier_id")).longValue()) ok = true;
+            }
+            if (!ok) throw new BizException(403, "没有权限查看这张单据");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("head", head((String) s.get("no"), "发货单", SHIP_STATUS, s.get("status"),
+                "订单号", s.get("order_no"), "供应商", s.get("supplier_name"), "收货仓库", s.get("warehouse_name"), "物流方式", METHOD.getOrDefault(String.valueOf(s.get("ship_method")), String.valueOf(s.get("ship_method"))),
+                "供应商填写的承运/单号", (s.get("carrier_name") == null ? "" : s.get("carrier_name") + " ") + (s.get("tracking_no") == null ? "" : s.get("tracking_no")),
+                "发货日期", s.get("ship_date"), "物流单号", s.get("logistics_no"), "承运商", s.get("carrier"), "车辆", s.get("vehicle_no"),
+                "司机", s.get("driver") == null ? null : s.get("driver") + (s.get("driver_phone") == null ? "" : " " + s.get("driver_phone")),
+                "预计到达", s.get("plan_arrive_date"), "延迟原因", s.get("delay_reason"), "审核意见", s.get("review_comment"), "备注", s.get("remark")));
+        out.put("columns", cols("name", "物料", "spec", "规格", "qty", "发货数量", "received", "实收数量", "batch", "入库批次"));
+        out.put("items", TableCrud.camelRows(biz.jdbc.queryForList("SELECT CONCAT(p.code,' ',p.name) name, k.spec, i.qty+0 qty, i.received_qty+0 received, i.batch_no batch FROM sc_shipment_item i JOIN bd_sku k ON k.id=i.sku_id JOIN bd_spu p ON p.id=k.spu_id WHERE i.shipment_id=? ORDER BY i.id", id)));
+        List<Map<String, Object>> tr = biz.jdbc.queryForList("SELECT node_type, location, note, created_by, created_at FROM sc_track WHERE shipment_id=? ORDER BY id", id);
+        for (Map<String, Object> r : tr) r.put("node_type", NODE.getOrDefault(String.valueOf(r.get("node_type")), String.valueOf(r.get("node_type"))));
+        Map<String, Object> sec = new LinkedHashMap<>();
+        sec.put("title", "在途节点");
+        sec.put("columns", cols("nodeType", "节点", "location", "地点", "note", "说明", "createdBy", "操作人", "createdAt", "时间"));
+        sec.put("rows", TableCrud.camelRows(tr));
+        out.put("extra", new ArrayList<>(List.of(sec)));
+        out.put("photos", Map.of("type", "SHIPMENT", "id", id));
         return out;
     }
 
