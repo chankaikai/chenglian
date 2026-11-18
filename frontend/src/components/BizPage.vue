@@ -10,6 +10,7 @@
         <el-select v-if="f.type !== 'date'" v-model="query[f.prop]" :placeholder="f.label" clearable filterable style="width: 160px" @change="reload">
           <el-option v-for="o in optsOf(f)" :key="o.value" :label="o.label" :value="o.value" />
         </el-select>
+        <el-date-picker v-else v-model="query[f.prop]" type="date" value-format="YYYY-MM-DD" :placeholder="f.label" clearable style="width: 150px" @change="reload" />
       </template>
       <el-button @click="reload">查询</el-button>
       <ExportButton v-if="exportKey" :dataset="exportKey" :params="{ keyword, ...query }" />
@@ -151,8 +152,8 @@ async function load() {
   loading.value = true
   try {
     const d = await http.get(props.endpoint, { params: { current: page.current, size: page.size, keyword: keyword.value || undefined, ...props.fixedParams, ...query } })
-    rows.value = d.records
-    page.total = d.total
+    rows.value = Array.isArray(d) ? d : d.records
+    page.total = Array.isArray(d) ? d.length : d.total
   } finally { loading.value = false }
 }
 function reload() { page.current = 1; load() }

@@ -1,0 +1,21 @@
+<template>
+  <BizPage title="对账结算" subtitle="验收合格后系统自动生成对账单。核对数量、金额，填写发票号（发票金额须与对账金额一致）后提交供应商确认；供应商确认后生成应付账单，在这里办理结算。" entity-name="对账单" endpoint="/sc/buyer/statements" doc-type="STATEMENT"
+           keyword-hint="对账单 / 订单 / 供应商 / 发票号" :columns="columns" :filters="filters" :row-actions="actions" :ops-width="110" />
+</template>
+<script setup>
+import BizPage from '../../components/BizPage.vue'
+import { STMT_STATUS } from '../../utils/dict'
+const filters = [{ prop: 'status', label: '状态', options: Object.entries(STMT_STATUS).map(([value, v]) => ({ value, label: v[0] })) }]
+const columns = [
+  { prop: 'no', label: '对账单号', width: 150, link: true }, { prop: 'orderNo', label: '订单', width: 150 }, { prop: 'supplierName', label: '供应商', minWidth: 120 },
+  { prop: 'spuName', label: '物料', minWidth: 120, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') }, { prop: 'qty', label: '数量', width: 80, fmt: (v) => Number(v) }, { prop: 'amount', label: '金额', width: 110, fmt: 'money' },
+  { prop: 'invoiceNo', label: '发票号', width: 130 }, { prop: 'status', label: '状态', width: 130, map: STMT_STATUS }, { prop: 'disputeReason', label: '异议原因', minWidth: 130 },
+  { prop: 'payStatus', label: '应付', width: 80, fmt: (v) => (v === 'PAID' ? '已付' : v === 'UNPAID' ? '未付' : '-') }
+]
+const actions = [
+  { label: '核对', show: (r) => ['PENDING_BUYER', 'DISPUTED'].includes(r.status), url: (r) => `/sc/buyer/statements/${r.id}/verify`,
+    form: { title: '核对对账单', tip: '请对照验收数量、订单单价核对对账金额，并录入发票信息。', okText: '提交供应商确认', initial: (r) => ({ invoiceAmount: Number(r.amount) }), fields: [
+      { prop: 'invoiceNo', label: '发票号', required: true }, { prop: 'invoiceAmount', label: '发票金额', type: 'number', required: true }] } },
+  { label: '结算', show: (r) => r.status === 'SUPPLIER_CONFIRMED', confirm: (r) => `确认结算对账单 ${r.no}（${r.amount} 元）？`, url: (r) => `/sc/buyer/statements/${r.id}/settle` }
+]
+</script>

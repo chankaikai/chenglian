@@ -21,7 +21,7 @@ public class MessageService {
 
     public static final Map<String, String> DOC_NAME = Map.ofEntries(
             Map.entry("DEMAND", "采购需求"), Map.entry("ORDER", "采购订单"), Map.entry("SHIPMENT", "发货单"),
-            Map.entry("RETURN", "退换货单"), Map.entry("STATEMENT", "对账单"), Map.entry("COUNT", "盘点单"),
+            Map.entry("ACCEPT", "验收单"), Map.entry("RETURN", "退换货单"), Map.entry("STATEMENT", "对账单"), Map.entry("COUNT", "盘点单"),
             Map.entry("EXCEPTION", "异常单"), Map.entry("SUPPLIER", "供应商档案"));
 
     public static String docName(String type) {

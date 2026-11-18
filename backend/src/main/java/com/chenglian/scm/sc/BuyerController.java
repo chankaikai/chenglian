@@ -110,7 +110,9 @@ public class BuyerController {
         Biz.like(c, a, q.get("keyword"), "d.no", "p.name", "s.name");
         String sel = "t.*, d.no demand_no, d.status demand_status, d.qty demand_qty, d.expect_date, p.name spu_name, k.spec, k.unit, s.name supplier_name, "
                 + "t.price*LEAST(t.qty,d.qty) total_amount, "
-                + "(SELECT COUNT(*) FROM sc_order o WHERE o.supplier_id=t.supplier_id AND o.buyer=d.buyer AND o.status IN ('ACCEPTED','CLOSED') AND o.deleted=0) coop_orders";
+                + "(SELECT COUNT(*) FROM sc_order o WHERE o.supplier_id=t.supplier_id AND o.buyer=d.buyer AND o.status IN ('RECEIVED','ACCEPTED','CLOSED') AND o.deleted=0) coop_orders, "
+                + "(SELECT ROUND(SUM(a.accept_qty)*100/NULLIF(SUM(a.recv_qty),0),1) FROM sc_accept a WHERE a.supplier_id=t.supplier_id AND a.deleted=0) hist_accept_rate, "
+                + "(SELECT ROUND(SUM(DATE(COALESCE(h.arrived_at,h.signed_at))<=o2.delivery_date)*100/NULLIF(COUNT(*),0),1) FROM sc_shipment h JOIN sc_order o2 ON o2.id=h.order_id WHERE h.supplier_id=t.supplier_id AND h.status='SIGNED' AND h.deleted=0) hist_ontime_rate";
         String from = "sc_quote t JOIN sc_demand d ON d.id=t.demand_id JOIN bd_sku k ON k.id=d.sku_id JOIN bd_spu p ON p.id=k.spu_id JOIN bd_supplier s ON s.id=t.supplier_id";
         return Result.ok(biz.page(sel, from, c, a, "t.demand_id DESC, t.price ASC", q));
     }

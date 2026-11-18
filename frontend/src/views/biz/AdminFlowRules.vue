@@ -1,5 +1,5 @@
 <template>
-  <BizPage title="流程配置" subtitle="五条预置规则只能修改。当前真正生效：订单（是否审批、金额阈值、审批角色）、发货（是否需要仓储物流管理员审核）；退换货在 v1.4 接入审批；验收、对账目前仅作流程说明，不产生审批。" entity-name="规则" endpoint="/sc/admin/flow-rule"
+  <BizPage title="流程配置" subtitle="五条预置规则只能修改。当前真正生效：订单、退换货（是否审批、金额阈值、审批角色）、发货（是否需要仓储物流管理员审核）；验收、对账是固定流程，不产生审批（对账单由验收自动生成）。" entity-name="规则" endpoint="/sc/admin/flow-rule"
            crud :can-create="false" :can-delete="false" :columns="columns" :fields="fields" :ops-width="90" />
 </template>
 <script setup>

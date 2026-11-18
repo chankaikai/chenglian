@@ -70,6 +70,15 @@ public class DocController {
             case "SHIPMENT":
                 out = shipment(id);
                 break;
+            case "ACCEPT":
+                out = simple("ACCEPT", id);
+                break;
+            case "RETURN":
+                out = simple("RETURN", id);
+                break;
+            case "STATEMENT":
+                out = simple("STATEMENT", id);
+                break;
             default:
                 throw new BizException("暂不支持查看该类型的单据");
         }
@@ -156,6 +165,52 @@ public class DocController {
         sec.put("rows", TableCrud.camelRows(tr));
         out.put("extra", new ArrayList<>(List.of(sec)));
         out.put("photos", Map.of("type", "SHIPMENT", "id", id));
+        return out;
+    }
+
+    private static Map<String, String[]> dict(String... kv) {
+        Map<String, String[]> m = new HashMap<>();
+        for (int i = 0; i + 2 < kv.length + 1 && i + 2 < kv.length; i += 3) m.put(kv[i], new String[]{kv[i + 1], kv[i + 2]});
+        return m;
+    }
+
+    static final Map<String, String[]> ACC_RESULT = dict("PASS", "合格", "success", "PARTIAL", "部分合格", "warning", "FAIL", "不合格", "danger");
+    static final Map<String, String[]> RET_STATUS = dict("PENDING_APPROVAL", "审批中", "warning", "APPROVAL_REJECTED", "审批驳回", "danger", "APPLIED", "待供应商处理", "warning",
+            "REISSUING", "补发中", "", "REFUNDING", "退款中", "", "DONE", "已完成", "success", "CANCELLED", "已取消", "info");
+    static final Map<String, String[]> STMT_STATUS = dict("PENDING_BUYER", "待采购方核对", "warning", "PENDING_SUPPLIER", "待供应商确认", "warning", "DISPUTED", "供应商有异议", "danger",
+            "SUPPLIER_CONFIRMED", "待结算", "", "SETTLED", "已结算", "success");
+
+    /** 验收单、退换货单、对账单：只有表头 + 关联信息，按买方/供应商/管理员/仓储校验权限 */
+    private Map<String, Object> simple(String type, long id) {
+        String sql;
+        if ("ACCEPT".equals(type)) sql = "SELECT t.*, sh.no shipment_no, o.no order_no, s.name supplier_name, p.name spu_name, k.spec, k.unit FROM sc_accept t JOIN sc_shipment sh ON sh.id=t.shipment_id JOIN sc_order o ON o.id=t.order_id JOIN bd_supplier s ON s.id=t.supplier_id JOIN bd_sku k ON k.id=t.sku_id JOIN bd_spu p ON p.id=k.spu_id WHERE t.id=? AND t.deleted=0";
+        else if ("RETURN".equals(type)) sql = "SELECT t.*, a.no accept_no, o.no order_no, s.name supplier_name, p.name spu_name, k.spec, k.unit FROM sc_return t JOIN sc_accept a ON a.id=t.accept_id JOIN sc_order o ON o.id=t.order_id JOIN bd_supplier s ON s.id=t.supplier_id JOIN bd_sku k ON k.id=t.sku_id JOIN bd_spu p ON p.id=k.spu_id WHERE t.id=? AND t.deleted=0";
+        else sql = "SELECT t.*, a.no accept_no, o.no order_no, s.name supplier_name, p.name spu_name, k.spec, k.unit FROM sc_statement t JOIN sc_accept a ON a.id=t.accept_id JOIN sc_order o ON o.id=t.order_id JOIN bd_supplier s ON s.id=t.supplier_id JOIN bd_sku k ON k.id=a.sku_id JOIN bd_spu p ON p.id=k.spu_id WHERE t.id=? AND t.deleted=0";
+        Map<String, Object> r = biz.one(sql, "单据不存在", id);
+        boolean ok = CurrentUser.has("ADMIN") || (CurrentUser.has("WH_ADMIN") && "RETURN".equals(type));
+        if (!ok && CurrentUser.has("BUYER") && Biz.user().equals(r.get("buyer"))) ok = true;
+        if (!ok && CurrentUser.has("SUPPLIER")) {
+            Long sid = biz.supplierScope();
+            ok = sid != null && sid.longValue() == ((Number) r.get("supplier_id")).longValue() && !List.of("PENDING_APPROVAL", "APPROVAL_REJECTED", "PENDING_BUYER").contains(r.get("status"));
+        }
+        if (!ok) throw new BizException(403, "没有权限查看这张单据");
+        String mat = r.get("spu_name") + (r.get("spec") == null ? "" : " " + r.get("spec"));
+        Map<String, Object> out = new LinkedHashMap<>();
+        if ("ACCEPT".equals(type)) {
+            out.put("head", head((String) r.get("no"), "验收单", ACC_RESULT, r.get("result"), "发货单", r.get("shipment_no"), "订单号", r.get("order_no"), "供应商", r.get("supplier_name"), "物料", mat,
+                    "实收数量", r.get("recv_qty"), "合格数量", r.get("accept_qty"), "不合格数量", r.get("reject_qty"), "已申请退换货", r.get("returned_qty"), "备注", r.get("remark"), "验收人", r.get("created_by")));
+            out.put("photos", Map.of("type", "ACCEPT", "id", id));
+        } else if ("RETURN".equals(type)) {
+            out.put("head", head((String) r.get("no"), "退换货单", RET_STATUS, r.get("status"), "验收单", r.get("accept_no"), "订单号", r.get("order_no"), "供应商", r.get("supplier_name"), "物料", mat,
+                    "类型", "RETURN".equals(r.get("return_type")) ? "退货" : "换货", "数量", r.get("qty"), "原因", r.get("reason"),
+                    "供应商处理方式", r.get("handle_way") == null ? null : "REISSUE".equals(r.get("handle_way")) ? "补发" : "退款", "处理说明", r.get("handle_note"), "退货出库单", r.get("outbound_no")));
+        } else {
+            out.put("head", head((String) r.get("no"), "对账单", STMT_STATUS, r.get("status"), "订单号", r.get("order_no"), "验收单", r.get("accept_no"), "供应商", r.get("supplier_name"), "物料", mat,
+                    "对账数量", r.get("qty"), "对账金额（元）", r.get("amount"), "发票号", r.get("invoice_no"), "发票金额", r.get("invoice_amount"), "异议原因", r.get("dispute_reason")));
+        }
+        out.put("columns", new ArrayList<>());
+        out.put("items", new ArrayList<>());
+        out.put("extra", new ArrayList<>());
         return out;
     }
 
