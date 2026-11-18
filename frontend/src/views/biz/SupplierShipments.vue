@@ -4,12 +4,13 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, qtyUnit } from '../../utils/bizFmt'
 import { SHIP_STATUS, SHIP_METHOD } from '../../utils/dict'
 const methods = Object.entries(SHIP_METHOD).map(([value, label]) => ({ value, label }))
 const filters = [{ prop: 'status', label: '状态', options: Object.entries(SHIP_STATUS).map(([value, v]) => ({ value, label: v[0] })) }]
 const columns = [
-  { prop: 'no', label: '发货单号', width: 150, link: true }, { prop: 'orderNo', label: '订单号', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 140, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') },
-  { prop: 'shipQty', label: '发货数量', width: 100, fmt: (v, r) => `${Number(v)}${r.unit}` }, { prop: 'shipMethod', label: '物流方式', width: 100, fmt: (v) => SHIP_METHOD[v] || v },
+  { prop: 'no', label: '发货单号', width: 150, link: true }, { prop: 'orderNo', label: '订单号', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 140, fmt: matName },
+  { prop: 'shipQty', label: '发货数量', width: 100, fmt: qtyUnit }, { prop: 'shipMethod', label: '物流方式', width: 100, fmt: (v) => SHIP_METHOD[v] || v },
   { prop: 'trackingNo', label: '物流单号', width: 140 }, { prop: 'status', label: '状态', width: 120, map: SHIP_STATUS }, { prop: 'reviewComment', label: '审核意见', minWidth: 130 },
   { prop: 'createdAt', label: '提交时间', width: 160, fmt: 'datetime' }
 ]

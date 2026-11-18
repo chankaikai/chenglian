@@ -4,11 +4,12 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, qtyUnit } from '../../utils/bizFmt'
 const T = { RETURN: '退货出库', OTHER: '其他出库' }
 const filters = [{ prop: 'warehouseId', label: '仓库', optionsKind: 'warehouse' }, { prop: 'type', label: '类型', options: Object.entries(T).map(([value, label]) => ({ value, label })) }]
 const columns = [
   { prop: 'no', label: '出库单号', width: 150 }, { prop: 'type', label: '类型', width: 100, fmt: (v) => T[v] || v }, { prop: 'warehouseName', label: '仓库', width: 110 },
-  { prop: 'spuName', label: '物料', minWidth: 140, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') }, { prop: 'qty', label: '数量', width: 100, fmt: (v, r) => `${Number(v)}${r.unit}` },
+  { prop: 'spuName', label: '物料', minWidth: 140, fmt: matName }, { prop: 'qty', label: '数量', width: 100, fmt: qtyUnit },
   { prop: 'batchNo', label: '批次', width: 120 }, { prop: 'reason', label: '原因', minWidth: 140 }, { prop: 'refNo', label: '关联单号', width: 140 },
   { prop: 'createdBy', label: '操作人', width: 90 }, { prop: 'createdAt', label: '出库时间', width: 160, fmt: 'datetime' }
 ]

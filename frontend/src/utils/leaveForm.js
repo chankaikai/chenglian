@@ -113,4 +113,3 @@ export const LEFT_MESSAGES = {
   RESIGN: '您的离职手续已办理完成。感谢您在这里度过的时光，愿您前程似锦，新程顺遂，未来每一步都走得坚定而明亮。',
   DISMISS: '您与公司的劳动关系已解除，相关手续已办理完成。请下载辞退表并妥善保存。',
 }
-export const LEFT_MESSAGE = LEFT_MESSAGES.RESIGN

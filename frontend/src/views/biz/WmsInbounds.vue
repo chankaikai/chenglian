@@ -4,11 +4,12 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, qtyUnit } from '../../utils/bizFmt'
 import { INOUT_TYPE } from '../../utils/dict'
 const filters = [{ prop: 'warehouseId', label: '仓库', optionsKind: 'warehouse' }, { prop: 'type', label: '类型', options: [{ value: 'PURCHASE', label: INOUT_TYPE.PURCHASE }, { value: 'OTHER', label: INOUT_TYPE.OTHER }] }]
 const columns = [
   { prop: 'no', label: '入库单号', width: 150 }, { prop: 'type', label: '类型', width: 90, fmt: (v) => INOUT_TYPE[v] || v }, { prop: 'warehouseName', label: '仓库', width: 110 },
-  { prop: 'spuName', label: '物料', minWidth: 140, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') }, { prop: 'qty', label: '数量', width: 100, fmt: (v, r) => `${Number(v)}${r.unit}` },
+  { prop: 'spuName', label: '物料', minWidth: 140, fmt: matName }, { prop: 'qty', label: '数量', width: 100, fmt: qtyUnit },
   { prop: 'batchNo', label: '批次', width: 120 }, { prop: 'locationCode', label: '库位', width: 90 }, { prop: 'supplierName', label: '供应商', minWidth: 120 },
   { prop: 'createdBy', label: '操作人', width: 90 }, { prop: 'createdAt', label: '入库时间', width: 160, fmt: 'datetime' }
 ]

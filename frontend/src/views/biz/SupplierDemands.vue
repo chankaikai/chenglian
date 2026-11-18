@@ -4,11 +4,12 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, qtyUnit } from '../../utils/bizFmt'
 import { DEMAND_STATUS, QUOTE_STATUS } from '../../utils/dict'
 const filters = [{ prop: 'unquoted', label: '报价情况', options: [{ value: '1', label: '我还没报价' }] }]
 const columns = [
-  { prop: 'no', label: '需求号', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') },
-  { prop: 'qty', label: '数量', width: 100, fmt: (v, r) => `${Number(v)}${r.unit}` }, { prop: 'expectDate', label: '期望交期', width: 110, fmt: 'date' },
+  { prop: 'no', label: '需求号', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: matName },
+  { prop: 'qty', label: '数量', width: 100, fmt: qtyUnit }, { prop: 'expectDate', label: '期望交期', width: 110, fmt: 'date' },
   { prop: 'warehouseName', label: '收货仓库', width: 110 }, { prop: 'buyerName', label: '采购方', width: 100 }, { prop: 'remark', label: '需求备注', minWidth: 140 },
   { prop: 'myPrice', label: '我的报价', width: 100, fmt: (v) => (v ? Number(v) : '未报价') }, { prop: 'myStatus', label: '报价状态', width: 120, map: QUOTE_STATUS },
   { prop: 'status', label: '需求状态', width: 110, map: DEMAND_STATUS }

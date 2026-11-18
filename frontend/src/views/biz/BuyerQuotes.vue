@@ -6,14 +6,15 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import BizPage from '../../components/BizPage.vue'
+import { matName, qtyUnit } from '../../utils/bizFmt'
 import { DEMAND_STATUS, QUOTE_STATUS } from '../../utils/dict'
 const route = useRoute()
 const fixed = computed(() => (route.query.demandId ? { demandId: route.query.demandId } : {}))
 const subtitle = computed(() => (route.query.demandId ? '正在查看一条需求的全部报价，按单价从低到高排列。比较价格、交期和历史合作后选定一份。' : '所有需求收到的报价；比较价格、交期和历史合作（历史成交订单数）后选定一份，再到「订单管理」生成订单。'))
 const filters = [{ prop: 'status', label: '报价状态', options: Object.entries(QUOTE_STATUS).map(([value, v]) => ({ value, label: v[0] })) }]
 const columns = [
-  { prop: 'demandNo', label: '需求号', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 140, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') },
-  { prop: 'supplierName', label: '供应商', minWidth: 150 }, { prop: 'price', label: '单价', width: 100, fmt: 'money' }, { prop: 'qty', label: '可供数量', width: 100, fmt: (v, r) => `${Number(v)}${r.unit}` },
+  { prop: 'demandNo', label: '需求号', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 140, fmt: matName },
+  { prop: 'supplierName', label: '供应商', minWidth: 150 }, { prop: 'price', label: '单价', width: 100, fmt: 'money' }, { prop: 'qty', label: '可供数量', width: 100, fmt: qtyUnit },
   { prop: 'earliestDate', label: '最早交期', width: 110, fmt: 'date' }, { prop: 'totalAmount', label: '预计金额', width: 110, fmt: 'money' },
   { prop: 'coopOrders', label: '历史成交(单)', width: 110 }, { prop: 'histAcceptRate', label: '历史验收合格率', width: 120, fmt: (v) => (v == null ? '暂无' : v + '%') }, { prop: 'histOntimeRate', label: '历史交期达成率', width: 120, fmt: (v) => (v == null ? '暂无' : v + '%') }, { prop: 'status', label: '报价状态', width: 120, map: QUOTE_STATUS },
   { prop: 'demandStatus', label: '需求状态', width: 110, map: DEMAND_STATUS }, { prop: 'remark', label: '供应商备注', minWidth: 140 }

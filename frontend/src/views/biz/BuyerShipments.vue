@@ -4,11 +4,12 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, qtyUnit } from '../../utils/bizFmt'
 import { SHIP_STATUS } from '../../utils/dict'
 const filters = [{ prop: 'status', label: '状态', options: Object.entries(SHIP_STATUS).filter(([k]) => !['PENDING_REVIEW', 'REVIEW_REJECTED', 'CANCELLED'].includes(k)).map(([value, v]) => ({ value, label: v[0] })) }]
 const columns = [
   { prop: 'no', label: '发货单号', width: 150, link: true }, { prop: 'orderNo', label: '订单号', width: 150 }, { prop: 'supplierName', label: '供应商', minWidth: 130 },
-  { prop: 'spuName', label: '物料', minWidth: 130, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') }, { prop: 'shipQty', label: '发货数量', width: 100, fmt: (v, r) => `${Number(v)}${r.unit}` },
+  { prop: 'spuName', label: '物料', minWidth: 130, fmt: matName }, { prop: 'shipQty', label: '发货数量', width: 100, fmt: qtyUnit },
   { prop: 'carrier', label: '承运商', width: 110 }, { prop: 'planArriveDate', label: '预计到达', width: 110, fmt: 'date' }, { prop: 'status', label: '状态', width: 120, map: SHIP_STATUS },
   { prop: 'delayReason', label: '延迟原因', minWidth: 130 }
 ]

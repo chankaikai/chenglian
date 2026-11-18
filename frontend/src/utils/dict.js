@@ -20,7 +20,6 @@ export const SHIP_STATUS = {
   PENDING_REVIEW: ['待仓储审核', 'warning'], REVIEW_REJECTED: ['审核未通过', 'danger'], REVIEWED: ['已审核待发运', ''],
   IN_TRANSIT: ['运输中', ''], ARRIVED: ['已到达待签收', 'warning'], SIGNED: ['已签收', 'success'], CANCELLED: ['已撤销', 'info']
 }
-export const TRACK_TYPE = { DISPATCH: '发车', TRANSIT: '中转', ARRIVE: '到达', DELAY: '延迟', SIGN: '签收' }
 export const INBOUND_STATUS = { DONE: ['已入库', 'success'] }
 export const ACCEPT_RESULT = { PASS: ['合格', 'success'], PARTIAL: ['部分合格', 'warning'], FAIL: ['不合格', 'danger'] }
 export const RETURN_STATUS = {
@@ -42,7 +41,6 @@ export const SHIP_METHOD = { EXPRESS: '快递', LTL: '零担物流', FTL: '整�
 export const DOC_TYPE = { ORDER: '采购订单', RETURN: '退换货单', STATEMENT: '对账单' }
 export const TXN_TYPE = { INBOUND: '入库', OUTBOUND: '出库', COUNT_ADJUST: '盘点调整' }
 export const INOUT_TYPE = { PURCHASE: '采购入库', RETURN: '退货', OTHER: '其他' }
-export const PRIORITY = { LOW: '低', NORMAL: '普通', HIGH: '高', URGENT: '紧急' }
 
 export const label = (map, k) => (map[k] ? map[k][0] : k || '-')
 export const tagType = (map, k) => (map[k] ? map[k][1] : 'info')

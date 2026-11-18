@@ -4,11 +4,12 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, num } from '../../utils/bizFmt'
 import { RETURN_STATUS, RETURN_TYPE } from '../../utils/dict'
 const filters = [{ prop: 'status', label: '状态', options: Object.entries(RETURN_STATUS).filter(([k]) => !['PENDING_APPROVAL', 'APPROVAL_REJECTED'].includes(k)).map(([value, v]) => ({ value, label: v[0] })) }]
 const columns = [
-  { prop: 'no', label: '退换货单号', width: 150, link: true }, { prop: 'orderNo', label: '订单', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 130, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') },
-  { prop: 'returnType', label: '类型', width: 80, fmt: (v) => RETURN_TYPE[v] || v }, { prop: 'qty', label: '数量', width: 80, fmt: (v) => Number(v) }, { prop: 'reason', label: '原因', minWidth: 140 },
+  { prop: 'no', label: '退换货单号', width: 150, link: true }, { prop: 'orderNo', label: '订单', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 130, fmt: matName },
+  { prop: 'returnType', label: '类型', width: 80, fmt: (v) => RETURN_TYPE[v] || v }, { prop: 'qty', label: '数量', width: 80, fmt: num }, { prop: 'reason', label: '原因', minWidth: 140 },
   { prop: 'status', label: '状态', width: 120, map: RETURN_STATUS }, { prop: 'outboundNo', label: '退货出库单', width: 140 }
 ]
 const actions = [

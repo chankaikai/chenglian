@@ -4,11 +4,12 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, qtyUnit } from '../../utils/bizFmt'
 import { DEMAND_STATUS, label } from '../../utils/dict'
 const filters = [{ prop: 'status', label: '状态', options: Object.entries(DEMAND_STATUS).map(([value, v]) => ({ value, label: v[0] })) }]
 const columns = [
-  { prop: 'no', label: '需求号', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') },
-  { prop: 'qty', label: '数量', width: 100, fmt: (v, r) => `${Number(v)}${r.unit}` }, { prop: 'expectDate', label: '期望交期', width: 110, fmt: 'date' },
+  { prop: 'no', label: '需求号', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: matName },
+  { prop: 'qty', label: '数量', width: 100, fmt: qtyUnit }, { prop: 'expectDate', label: '期望交期', width: 110, fmt: 'date' },
   { prop: 'warehouseName', label: '收货仓库', width: 110 }, { prop: 'quoteCount', label: '报价数', width: 80 }, { prop: 'minPrice', label: '最低报价', width: 100, fmt: 'money' },
   { prop: 'status', label: '状态', width: 120, map: DEMAND_STATUS }, { prop: 'orderNo', label: '订单号', width: 150 }, { prop: 'createdAt', label: '发布时间', width: 160, fmt: 'datetime' }
 ]

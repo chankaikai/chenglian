@@ -4,11 +4,12 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, qtyUnit } from '../../utils/bizFmt'
 import { SHIP_STATUS, SHIP_METHOD, EXC_TYPE } from '../../utils/dict'
 const filters = [{ prop: 'status', label: '状态', options: Object.entries(SHIP_STATUS).filter(([k]) => k !== 'CANCELLED').map(([value, v]) => ({ value, label: v[0] })) }, { prop: 'warehouseId', label: '仓库', optionsKind: 'warehouse' }]
 const columns = [
   { prop: 'no', label: '发货单号', width: 150, link: true }, { prop: 'orderNo', label: '订单号', width: 150 }, { prop: 'supplierName', label: '供应商', minWidth: 130 },
-  { prop: 'spuName', label: '物料', minWidth: 130, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') }, { prop: 'shipQty', label: '发货数量', width: 100, fmt: (v, r) => `${Number(v)}${r.unit}` },
+  { prop: 'spuName', label: '物料', minWidth: 130, fmt: matName }, { prop: 'shipQty', label: '发货数量', width: 100, fmt: qtyUnit },
   { prop: 'shipMethod', label: '物流方式', width: 90, fmt: (v) => SHIP_METHOD[v] || v }, { prop: 'trackingNo', label: '供应商单号', width: 130 }, { prop: 'warehouseName', label: '收货仓库', width: 100 },
   { prop: 'logisticsNo', label: '物流单', width: 140 }, { prop: 'status', label: '状态', width: 120, map: SHIP_STATUS }, { prop: 'delayReason', label: '延迟原因', minWidth: 120 }
 ]

@@ -4,12 +4,13 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, num } from '../../utils/bizFmt'
 import { STMT_STATUS } from '../../utils/dict'
 import { BANK_NAME } from '../../utils/banks'
 const filters = [{ prop: 'status', label: '状态', options: Object.entries(STMT_STATUS).map(([value, v]) => ({ value, label: v[0] })) }]
 const columns = [
   { prop: 'no', label: '对账单号', width: 150, link: true }, { prop: 'orderNo', label: '订单', width: 150 }, { prop: 'supplierName', label: '供应商', minWidth: 120 },
-  { prop: 'spuName', label: '物料', minWidth: 120, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') }, { prop: 'qty', label: '数量', width: 80, fmt: (v) => Number(v) }, { prop: 'amount', label: '金额', width: 110, fmt: 'money' },
+  { prop: 'spuName', label: '物料', minWidth: 120, fmt: matName }, { prop: 'qty', label: '数量', width: 80, fmt: num }, { prop: 'amount', label: '金额', width: 110, fmt: 'money' },
   { prop: 'invoiceNo', label: '发票号', width: 130 }, { prop: 'status', label: '状态', width: 130, map: STMT_STATUS }, { prop: 'disputeReason', label: '异议原因', minWidth: 130 },
   { prop: 'payeeBank', label: '收款账户', width: 160, fmt: (v, r) => (v ? `${v} 尾号${r.payeeTail || '-'}` : '未维护') },
   { prop: 'payStatus', label: '应付', width: 80, fmt: (v) => (v === 'PAID' ? '已付' : v === 'UNPAID' ? '未付' : '-') }, { prop: 'payBank', label: '付款银行', width: 110, fmt: (v) => BANK_NAME[v] || '-' }, { prop: 'payRef', label: '付款流水号', width: 140 }

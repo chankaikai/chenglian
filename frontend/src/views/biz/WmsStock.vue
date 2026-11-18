@@ -10,19 +10,19 @@
 <script setup>
 import { ref } from 'vue'
 import BizPage from '../../components/BizPage.vue'
+import { matName, qtyUnit } from '../../utils/bizFmt'
 const view = ref('sum')
 const ST = { LOW: ['低于下限', 'danger'], HIGH: ['高于上限', 'warning'], OK: ['正常', 'success'] }
 const baseFilters = [{ prop: 'warehouseId', label: '仓库', optionsKind: 'warehouse' }]
 const sumFilters = [...baseFilters, { prop: 'state', label: '预警', options: [{ value: 'LOW', label: '低于下限' }, { value: 'HIGH', label: '高于上限' }] }]
-const nm = (v, r) => v + (r.spec ? ' ' + r.spec : '')
 const sumCols = [
-  { prop: 'warehouseName', label: '仓库', width: 120 }, { prop: 'skuCode', label: 'SKU', width: 130 }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: nm },
-  { prop: 'qty', label: '现存', width: 110, fmt: (v, r) => `${Number(v)}${r.unit}` }, { prop: 'minQty', label: '下限', width: 90 }, { prop: 'maxQty', label: '上限', width: 90 },
+  { prop: 'warehouseName', label: '仓库', width: 120 }, { prop: 'skuCode', label: 'SKU', width: 130 }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: matName },
+  { prop: 'qty', label: '现存', width: 110, fmt: qtyUnit }, { prop: 'minQty', label: '下限', width: 90 }, { prop: 'maxQty', label: '上限', width: 90 },
   { prop: 'state', label: '状态', width: 110, map: ST }
 ]
 const batchCols = [
-  { prop: 'warehouseName', label: '仓库', width: 120 }, { prop: 'skuCode', label: 'SKU', width: 130 }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: nm },
-  { prop: 'batchNo', label: '批次', width: 130 }, { prop: 'locationCode', label: '库位', width: 100 }, { prop: 'qty', label: '数量', width: 110, fmt: (v, r) => `${Number(v)}${r.unit}` },
+  { prop: 'warehouseName', label: '仓库', width: 120 }, { prop: 'skuCode', label: 'SKU', width: 130 }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: matName },
+  { prop: 'batchNo', label: '批次', width: 130 }, { prop: 'locationCode', label: '库位', width: 100 }, { prop: 'qty', label: '数量', width: 110, fmt: qtyUnit },
   { prop: 'updatedAt', label: '更新时间', width: 160, fmt: 'datetime' }
 ]
 </script>

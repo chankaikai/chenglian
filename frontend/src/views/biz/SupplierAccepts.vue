@@ -4,11 +4,12 @@
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
+import { matName, num } from '../../utils/bizFmt'
 import { ACCEPT_RESULT } from '../../utils/dict'
 const columns = [
   { prop: 'no', label: '验收单号', width: 150, link: true }, { prop: 'shipmentNo', label: '发货单', width: 150 }, { prop: 'orderNo', label: '订单', width: 150 },
-  { prop: 'spuName', label: '物料', minWidth: 130, fmt: (v, r) => v + (r.spec ? ' ' + r.spec : '') }, { prop: 'recvQty', label: '实收', width: 80, fmt: (v) => Number(v) },
-  { prop: 'acceptQty', label: '合格', width: 80, fmt: (v) => Number(v) }, { prop: 'rejectQty', label: '不合格', width: 80, fmt: (v) => Number(v) }, { prop: 'result', label: '结论', width: 100, map: ACCEPT_RESULT },
+  { prop: 'spuName', label: '物料', minWidth: 130, fmt: matName }, { prop: 'recvQty', label: '实收', width: 80, fmt: num },
+  { prop: 'acceptQty', label: '合格', width: 80, fmt: num }, { prop: 'rejectQty', label: '不合格', width: 80, fmt: num }, { prop: 'result', label: '结论', width: 100, map: ACCEPT_RESULT },
   { prop: 'remark', label: '验收说明', minWidth: 140 }, { prop: 'createdAt', label: '验收时间', width: 160, fmt: 'datetime' }
 ]
 </script>
