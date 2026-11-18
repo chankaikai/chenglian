@@ -102,7 +102,7 @@
     </section>
 
     <el-dialog v-model="infoVisible" title="首次登录：请完善个人信息" width="680px" append-to-body :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
-      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 14px" title="这些信息用于账号安全与联系，请如实填写；家庭住址、银行卡号等敏感信息之后只会打码显示，查看需要验证密码。" />
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 14px" title="这些信息用于账号安全与联系，请如实填写；家庭住址等敏感信息之后只会打码显示，查看需要验证密码。" />
       <ProfileExtForm :model-value="infoForm" />
       <template #footer><el-button type="primary" :loading="infoSaving" @click="saveInfo">保存并进入系统</el-button></template>
     </el-dialog>
@@ -158,7 +158,7 @@ const dark = ref(theme.mode === 'dark')
 const pwdVisible = ref(false)
 // 首次登录：没填过个人信息就必须先填完
 const infoVisible = ref(false), infoSaving = ref(false)
-const infoForm = reactive({ countryCode: 'CN', countryName: '中国', province: '', city: '', county: '', address: '', nativePlace: '', bankName: '', bankCard: '' })
+const infoForm = reactive({ countryCode: 'CN', countryName: '中国', province: '', city: '', county: '', address: '', nativePlace: '' })
 async function saveInfo() {
   infoSaving.value = true
   try {

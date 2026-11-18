@@ -110,9 +110,9 @@ public class DemoInitializer implements ApplicationRunner {
             Integer has = jdbc.queryForObject("SELECT COUNT(*) FROM sys_user_profile WHERE user_id=? AND done=1", Integer.class, id);
             if (has == null || has == 0) {
                 java.util.Map<String, String> p = PersonGen.profile();
-                jdbc.update("INSERT INTO sys_user_profile(user_id,country_code,country_name,province,city,county,address,native_place,bank_name,bank_card,done) VALUES(?,'CN','中国',?,?,?,?,?,?,?,1) "
-                                + "ON DUPLICATE KEY UPDATE country_code='CN',country_name='中国',province=VALUES(province),city=VALUES(city),county=VALUES(county),address=VALUES(address),native_place=VALUES(native_place),bank_name=VALUES(bank_name),bank_card=VALUES(bank_card),done=1",
-                        id, p.get("province"), p.get("city"), p.get("county"), p.get("address"), p.get("nativePlace"), p.get("bankName"), p.get("bankCard"));
+                jdbc.update("INSERT INTO sys_user_profile(user_id,country_code,country_name,province,city,county,address,native_place,done) VALUES(?,'CN','中国',?,?,?,?,?,1) "
+                                + "ON DUPLICATE KEY UPDATE country_code='CN',country_name='中国',province=VALUES(province),city=VALUES(city),county=VALUES(county),address=VALUES(address),native_place=VALUES(native_place),done=1",
+                        id, p.get("province"), p.get("city"), p.get("county"), p.get("address"), p.get("nativePlace"));
             }
         }
     }

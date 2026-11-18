@@ -40,26 +40,15 @@ public final class PersonGen {
     private static final String[][] CITIES = {{"北京市", "北京市", "朝阳区"}, {"上海市", "上海市", "浦东新区"}, {"广东省", "广州市", "天河区"}, {"浙江省", "杭州市", "西湖区"},
             {"四川省", "成都市", "武侯区"}, {"湖北省", "武汉市", "洪山区"}, {"江苏省", "南京市", "鼓楼区"}, {"陕西省", "西安市", "雁塔区"}, {"山东省", "济南市", "历下区"}, {"内蒙古自治区", "呼和浩特市", "新城区"}};
     private static final String[] STREETS = {"建设路", "人民路", "中山路", "解放路", "文化路", "长江路", "和平路", "科技路"};
-    private static final String[] BANKS = {"中国工商银行", "中国农业银行", "中国银行", "中国建设银行", "交通银行", "招商银行", "中国邮政储蓄银行", "兴业银行", "中信银行", "浦发银行"};
 
-    /** 演示用：国别、省市县、住址、籍贯、银行与卡号（Luhn 校验位正确）。返回 {province, city, county, address, nativePlace, bankName, bankCard} */
+    /** 演示用：国别、省市县、住址、籍贯。返回 {province, city, county, address, nativePlace} */
     public static java.util.Map<String, String> profile() {
         String[] c = CITIES[R.nextInt(CITIES.length)];
         String[] home = CITIES[R.nextInt(CITIES.length)];
-        StringBuilder card = new StringBuilder("62" + String.format("%013d", (long) (R.nextDouble() * 1e13)));
-        int sum = 0;
-        for (int i = 0; i < card.length(); i++) {
-            int d = card.charAt(card.length() - 1 - i) - '0';
-            if (i % 2 == 0) { d *= 2; if (d > 9) d -= 9; }
-            sum += d;
-        }
-        card.append((10 - sum % 10) % 10);
         java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
         m.put("province", c[0]); m.put("city", c[1]); m.put("county", c[2]);
         m.put("address", STREETS[R.nextInt(STREETS.length)] + (1 + R.nextInt(199)) + "号" + (1 + R.nextInt(30)) + "栋" + (101 + R.nextInt(900)) + "室");
         m.put("nativePlace", home[0] + home[1]);
-        m.put("bankName", BANKS[R.nextInt(BANKS.length)]);
-        m.put("bankCard", card.toString());
         return m;
     }
 

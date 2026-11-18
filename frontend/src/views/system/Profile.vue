@@ -27,8 +27,6 @@
           <el-descriptions-item label="省 / 市 / 县">{{ [e.province, e.city, e.county].filter(Boolean).join(' / ') || '-' }}</el-descriptions-item>
           <el-descriptions-item label="家庭住址" :span="2"><Secret :text="show('address', e.address)" :on="revealed" @eye="toggle" /></el-descriptions-item>
           <el-descriptions-item label="籍贯">{{ e.nativePlace || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="银行类别">{{ e.bankName || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="银行卡号" :span="2"><Secret :text="show('bankCard', e.bankCard)" :on="revealed" @eye="toggle" /></el-descriptions-item>
           <el-descriptions-item label="两步验证（2FA）" :span="2">
             <el-tag v-if="p.twofaEnabled" type="success">已绑定</el-tag>
             <el-tag v-else-if="p.requires2fa && !p.demo" type="warning">未绑定（下次登录时可选择绑定或跳过）</el-tag>
@@ -41,7 +39,7 @@
       <el-tab-pane label="个人信息维护" name="edit">
         <ProfileExtForm :model-value="form" />
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
-        <p v-if="e.address && form.address === e.address && revealed === false" class="tip">家庭住址和银行卡号当前是打码显示。如需修改，请先点上面「个人信息」里的小眼睛验证身份，再回来修改。</p>
+        <p v-if="e.address && form.address === e.address && revealed === false" class="tip">家庭住址当前是打码显示。如需修改，请先点上面「个人信息」里的小眼睛验证身份，再回来修改。</p>
 
         <h4 style="margin: 26px 0 10px">修改个人ID</h4>
         <p class="tip" style="margin-top: 0">个人ID 可用于登录，只能包含英文字母、数字和下划线（4-32 位），必须全系统唯一，每 30 天可修改一次。修改前请先点「检测」。</p>
@@ -89,7 +87,7 @@ const auth = useAuth()
 const route = useRoute()
 const p = reactive({ roleNames: [] })
 const e = reactive({})
-const form = reactive({ countryCode: '', countryName: '', province: '', city: '', county: '', address: '', nativePlace: '', bankName: '', bankCard: '' })
+const form = reactive({ countryCode: '', countryName: '', province: '', city: '', county: '', address: '', nativePlace: '' })
 const loading = ref(false), saving = ref(false), changing = ref(false)
 const tab = ref(route.query.tab === 'edit' ? 'edit' : 'view')
 watch(() => route.query.tab, (v) => { tab.value = v === 'edit' ? 'edit' : 'view' })

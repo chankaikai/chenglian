@@ -19,18 +19,12 @@
     </div>
     <el-form-item label="家庭住址" required><el-input v-model="f.address" maxlength="200" placeholder="街道、门牌号、楼栋房号" /></el-form-item>
     <el-form-item label="籍贯"><el-input v-model="f.nativePlace" maxlength="100" placeholder="例如：浙江省杭州市" /></el-form-item>
-    <div class="row2">
-      <el-form-item label="银行类别（可输入搜索，没有的可直接输入）" required>
-        <el-select v-model="f.bankName" filterable allow-create default-first-option style="width: 100%" placeholder="选择或输入银行"><el-option v-for="b in BANKS" :key="b" :label="b" :value="b" /></el-select>
-      </el-form-item>
-      <el-form-item label="银行卡号" required><el-input v-model="f.bankCard" maxlength="40" placeholder="8～30 位数字" /></el-form-item>
-    </div>
   </el-form>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { countryList, countryName, CN_REGIONS, BANKS } from '../utils/geo'
+import { countryList, countryName, CN_REGIONS } from '../utils/geo'
 import { locale } from '../utils/i18n'
 
 const props = defineProps({ modelValue: { type: Object, required: true } })

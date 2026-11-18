@@ -66,7 +66,6 @@ public class ProfileController {
 
     // ------------------------------------------------------------ 个人信息扩展 / 打码 / 头像
     static String maskPhone(String p) { return p == null || p.length() < 7 ? p : p.substring(0, 3) + "****" + p.substring(p.length() - 4); }
-    static String maskCard(String c) { return c == null || c.length() < 8 ? c : "**** **** **** " + c.substring(c.length() - 4); }
     static String maskAddr(String a) { return a == null || a.length() < 4 ? a : a.substring(0, Math.min(3, a.length() / 2)) + "********"; }
 
     private Map<String, Object> ext(long id, boolean full) {
@@ -75,10 +74,9 @@ public class ProfileController {
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("countryCode", p.get("country_code")); o.put("countryName", p.get("country_name"));
         o.put("province", p.get("province")); o.put("city", p.get("city")); o.put("county", p.get("county"));
-        o.put("nativePlace", p.get("native_place")); o.put("bankName", p.get("bank_name"));
-        String addr = (String) p.get("address"), card = (String) p.get("bank_card");
+        o.put("nativePlace", p.get("native_place"));
+        String addr = (String) p.get("address");
         o.put("address", full ? addr : maskAddr(addr));
-        o.put("bankCard", full ? card : maskCard(card));
         o.put("hasAvatar", p.get("avatar_file_id") != null);
         o.put("done", p.get("done") != null && ((Number) p.get("done")).intValue() == 1);
         return o;
@@ -99,22 +97,17 @@ public class ProfileController {
     public Result<Map<String, Object>> saveExt(@RequestBody Map<String, Object> b) {
         long id = CurrentUser.get().getUserId();
         Map<String, Object> old = ext(id, true);
-        String addr = clean(b.get("address"), 200), card = clean(b.get("bankCard"), 40);
+        String addr = clean(b.get("address"), 200);
         if (addr != null && addr.contains("*")) addr = (String) old.get("address");      // 没点开眼睛修改过的打码值，保持原样
-        if (card != null && card.contains("*")) card = (String) old.get("bankCard");
-        if (card != null) {
-            card = card.replaceAll("[\\s-]", "");
-            if (!card.matches("\\d{8,30}")) throw new BizException("银行卡号只能是 8～30 位数字");
-        }
         String country = clean(b.get("countryName"), 80), code = clean(b.get("countryCode"), 8);
         String prov = clean(b.get("province"), 80), city = clean(b.get("city"), 80), county = clean(b.get("county"), 80);
-        String nat = clean(b.get("nativePlace"), 100), bank = clean(b.get("bankName"), 100);
-        boolean done = country != null && prov != null && city != null && addr != null && bank != null && card != null;
-        jdbc.update("INSERT INTO sys_user_profile(user_id,country_code,country_name,province,city,county,address,native_place,bank_name,bank_card,done) VALUES(?,?,?,?,?,?,?,?,?,?,?) "
+        String nat = clean(b.get("nativePlace"), 100);
+        boolean done = country != null && prov != null && city != null && addr != null;
+        jdbc.update("INSERT INTO sys_user_profile(user_id,country_code,country_name,province,city,county,address,native_place,done) VALUES(?,?,?,?,?,?,?,?,?) "
                 + "ON DUPLICATE KEY UPDATE country_code=VALUES(country_code),country_name=VALUES(country_name),province=VALUES(province),city=VALUES(city),county=VALUES(county),"
-                + "address=VALUES(address),native_place=VALUES(native_place),bank_name=VALUES(bank_name),bank_card=VALUES(bank_card),done=VALUES(done)",
-                id, code, country, prov, city, county, addr, nat, bank, card, done ? 1 : 0);
-        if (!done) throw new BizException("国别、省/州、市、家庭住址、银行类别和银行卡号为必填（县/区可以不填）");
+                + "address=VALUES(address),native_place=VALUES(native_place),done=VALUES(done)",
+                id, code, country, prov, city, county, addr, nat, done ? 1 : 0);
+        if (!done) throw new BizException("国别、省/州、市、家庭住址为必填（县/区可以不填）");
         return Result.ok(ext(id, false));
     }
 
