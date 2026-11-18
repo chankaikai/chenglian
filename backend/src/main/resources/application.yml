@@ -34,6 +34,7 @@ spring:
         - classpath:db/schema-sc-fulfill.sql
         - classpath:db/schema-sc-settle.sql
         - classpath:db/schema-sc-count.sql
+        - classpath:db/schema-v1.6.sql
         - classpath:db/schema-v0.9.sql
         - classpath:db/schema-v0.11.sql
         - classpath:db/schema-v0.14.sql

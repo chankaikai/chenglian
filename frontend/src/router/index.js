@@ -67,6 +67,7 @@ const routes = [
       { path: 'system/users', meta: { title: '用户管理', roles: ['ADMIN'] }, component: () => import('../views/system/Users.vue') },
       { path: 'system/roles', meta: { title: '角色管理', roles: ['ADMIN'] }, component: () => import('../views/system/Roles.vue') },
       { path: 'system/migration', meta: { title: '数据迁移中心', roles: ['ADMIN'] }, component: () => import('../views/system/Migration.vue') },
+      { path: 'system/ops', meta: { title: '运维与安全', roles: ['ADMIN'] }, component: () => import('../views/system/Ops.vue') },
       { path: 'system/logs', meta: { title: '日志审计', roles: ['ADMIN'] }, component: () => import('../views/system/Logs.vue') }
     ]
   },

@@ -42,6 +42,7 @@
           <el-menu-item v-if="auth.canSee('roles')" index="/system/depts">{{ t('部门管理') }}</el-menu-item>
           <el-menu-item v-if="auth.canSee('roles')" index="/system/roles">{{ t('角色管理') }}</el-menu-item>
           <el-menu-item v-if="auth.hasRole('ADMIN')" index="/system/logs">{{ t('日志审计') }}</el-menu-item>
+          <el-menu-item v-if="auth.hasRole('ADMIN')" index="/system/ops">{{ t('运维与安全') }}</el-menu-item>
           <el-menu-item v-if="auth.hasRole('ADMIN')" index="/system/migration">{{ t('数据迁移中心') }}</el-menu-item>
         </el-sub-menu>
       </el-menu>
