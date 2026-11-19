@@ -193,7 +193,7 @@ public class ChatController {
     @PostMapping("/sync")
     public Result<Void> sync() { chat.syncAll(); return Result.ok(); }
 
-    /** 添加联系人选择器等用到的轻量用户列表（云盘分享、会议邀请沿用） */
+    /** 添加联系人选择器等用到的轻量用户列表（云盘分享沿用） */
     @GetMapping("/users")
     public Result<List<Map<String, Object>>> users() {
         return Result.ok(chat.userOptions(me()));

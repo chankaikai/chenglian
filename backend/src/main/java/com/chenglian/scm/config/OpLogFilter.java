@@ -30,8 +30,8 @@ public class OpLogFilter extends OncePerRequestFilter {
     private final ChangeHub hub;
     private final com.chenglian.scm.security.IpGeo geo;
 
-    /** 这些模块的写操作（聊天、邮件、在线办公、云盘、会议、站内信、个人设置等）不会改变业务单据，业务列表页不必跟着刷新 */
-    private static final String[] NOISY = {"/api/chat", "/api/mail", "/api/cloud", "/api/meetings", "/api/messages", "/api/profile", "/api/settings", "/api/files", "/api/console", "/api/export"};
+    /** 这些模块的写操作（聊天、邮件、在线办公、云盘、站内信、个人设置等）不会改变业务单据，业务列表页不必跟着刷新 */
+    private static final String[] NOISY = {"/api/chat", "/api/mail", "/api/cloud", "/api/messages", "/api/profile", "/api/settings", "/api/files", "/api/console", "/api/export"};
 
     static boolean isBusiness(String uri) {
         for (String p : NOISY) if (uri.startsWith(p)) return false;

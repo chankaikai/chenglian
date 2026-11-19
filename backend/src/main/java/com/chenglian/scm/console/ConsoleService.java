@@ -106,7 +106,6 @@ public class ConsoleService {
             case "status": return out(extras.status());
             case "online": return out(extras.online());
             case "whoami": return out(extras.whoami(s.adminName(), s.expires()));
-            case "livekit": return out(extras.livekit());
             case "db": return out(extras.dbCheck());
             case "logs": return out(extras.logs(arg));
             case "unlock": return out(extras.unlock(arg, s.adminName()));
@@ -152,7 +151,6 @@ public class ConsoleService {
                 "  kick <工号>                强制下线",
                 "  disable / enable <工号>    停用 / 启用账号",
                 "  reset2fa <工号>            清除两步验证绑定（换手机时用）",
-                "  livekit                    检查会议服务能否连通",
                 "  db                         检查数据库与各表数据量",
                 "  logs [条数]                最近的失败操作",
                 "  clearcache                 清空登录态缓存（改角色不生效时用）",

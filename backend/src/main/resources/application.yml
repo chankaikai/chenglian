@@ -61,10 +61,6 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 scm:
-  livekit:
-    api-key: ${LIVEKIT_API_KEY:scmkey}
-    api-secret: ${LIVEKIT_API_SECRET:chenglian-livekit-default-secret-change-me-0123456789}
-    internal-url: ${LIVEKIT_INTERNAL_URL:http://livekit:7880}
   sla:
     hours: ${SLA_HOURS:24}
     escalate-hours: ${SLA_ESCALATE_HOURS:48}

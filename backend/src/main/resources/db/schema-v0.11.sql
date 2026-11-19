@@ -1,4 +1,4 @@
--- v0.11：云盘、聊天、会议
+-- v0.11：云盘、聊天
 CREATE TABLE IF NOT EXISTS cl_node (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   space VARCHAR(10) NOT NULL COMMENT 'PERSONAL个人空间/COMPANY公司空间',
@@ -27,15 +27,3 @@ CREATE TABLE IF NOT EXISTS cl_share (
   UNIQUE KEY uk_cls (node_id, username)
 ) COMMENT='云盘分享';
 
-CREATE TABLE IF NOT EXISTS mt_meeting (
-  id BIGINT PRIMARY KEY AUTO_INCREMENT,
-  title VARCHAR(200) NOT NULL, start_at DATETIME NOT NULL, end_at DATETIME NOT NULL,
-  place VARCHAR(200), link VARCHAR(500), agenda VARCHAR(2000), minutes TEXT,
-  organizer VARCHAR(64) NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'SCHEDULED',
-  remind_sent TINYINT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL,
-  KEY idx_mt_start (start_at)
-) COMMENT='会议';
-CREATE TABLE IF NOT EXISTS mt_attendee (
-  meeting_id BIGINT NOT NULL, username VARCHAR(64) NOT NULL, reply VARCHAR(10) NOT NULL DEFAULT 'PENDING',
-  PRIMARY KEY (meeting_id, username), KEY idx_mta_user (username)
-) COMMENT='会议参与人';

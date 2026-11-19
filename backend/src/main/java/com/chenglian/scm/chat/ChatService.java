@@ -236,7 +236,7 @@ public class ChatService {
     return v;
   }
 
-  /** 云盘分享、会议邀请用的用户选项：全员可选（仅姓名与账号，不含手机号等隐私） */
+  /** 云盘分享用的用户选项：全员可选（仅姓名与账号，不含手机号等隐私） */
   public List<Map<String, Object>> userOptions(SessionUser u) {
     return db.queryForList("SELECT username, real_name AS realName FROM sys_user WHERE status=1 AND deleted=0 AND id<>? ORDER BY real_name", u.id());
   }

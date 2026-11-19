@@ -97,7 +97,7 @@ async function run(cmd, confirm) {
 }
 
 // 手机端快捷按钮：点一下就把命令填进去并执行
-const QUICK = ['help', 'status', 'online', 'reset', 'demopwd', 'livekit', 'clear', 'exit']
+const QUICK = ['help', 'status', 'online', 'reset', 'demopwd', 'clear', 'exit']
 function quick(c) { if (busy.value) return; input.value = c; enter() }
 
 async function enter() {

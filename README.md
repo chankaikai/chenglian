@@ -31,5 +31,6 @@ Spring Boot 3 + Vue 3 + MySQL 8，「液态玻璃」风格，Docker 一键部署
 | v1.9-cleanup | 清理冗余：删除无人引用的 DocDetail、CrudController、StepBuilder、CrudPage.vue、serverTime.js 及几个未使用的常量/导入；业务列表里重复的物料名、数量单位格式化抽成 `utils/bizFmt.js`，不改变功能 |
 | v1.9.1-port-config | 后端本机端口可配置（`BACKEND_HOST_PORT`，默认 8080），解决 Windows 上 8080 被保留导致容器无法启动 |
 | v1.9.2-port-18080 | 后端本机端口固定为 18080:8080 |
+| v1.10-no-meeting | 取消在线会议功能：去掉 livekit 容器及其环境变量、nginx 的会议信令与录制上传转发、vite 代理、前端 livekit 依赖、管理台 livekit 检查命令、会议数据表建表语句、后端 livekit 配置、部署文档里的会议排障；顺带去掉未使用的 echarts 依赖。已有数据库里的旧会议表不会被删除，也不影响运行 |
 
 > 说明：每个版本在交付时均未经过完整编译与浏览器实测（开发环境无法联网下载依赖），仅做了语法与引用的静态检查，部署时如遇构建报错请贴日志。

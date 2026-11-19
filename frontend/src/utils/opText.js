@@ -16,7 +16,7 @@ const RES = {
   profile: ['个人信息', 'Profile'], ext: ['补充个人信息', 'Extra profile info'], avatar: ['头像', 'Avatar'], username: ['个人ID', 'Personal ID'], messages: ['系统通知', 'Notifications'],
   chat: ['群组空间', 'Group space'], conversations: ['会话', 'Conversation'], members: ['成员', 'Members'], mail: ['站内信', 'Mail'], cloud: ['云上云', 'Cloud'], nexus: ['Nexus 在线办公', 'Nexus Office'],
   share: ['分享', 'Share'], shared: ['共享', 'Shared'], files: ['文件', 'File'], file: ['文件', 'File'], folders: ['文件夹', 'Folder'], attachments: ['附件', 'Attachment'], trash: ['回收站', 'Recycle bin'],
-  meetings: ['会议', 'Meeting'], minutes: ['会议纪要', 'Minutes'], workflow: ['审批', 'Approval'], todo: ['待办', 'To-do'], migration: ['数据迁移', 'Data migration'], import: ['导入', 'Import'], export: ['导出', 'Export'],
+  workflow: ['审批', 'Approval'], todo: ['待办', 'To-do'], migration: ['数据迁移', 'Data migration'], import: ['导入', 'Import'], export: ['导出', 'Export'],
   datasets: ['数据集', 'Dataset'], auth: ['认证', 'Auth'], board: ['看板', 'Board'], console: ['控制台', 'Console'], handover: ['离职交接', 'Handover'], dept: ['部门文件', 'Department files'],
   hr: ['人事', 'HR'], cases: ['人事单据', 'HR case'], left: ['离职', 'Resignation'], settings: ['设置', 'Settings'], ui: ['界面设置', 'UI settings'], workbench: ['工作台布局', 'Workbench layout'],
   reports: ['报表', 'Reports'], draft: ['草稿', 'Draft'], candidates: ['候选人', 'Candidates'], contacts: ['联系人', 'Contacts'], favorites: ['收藏', 'Favorites'], threads: ['话题', 'Threads'],

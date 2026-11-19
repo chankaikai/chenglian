@@ -40,9 +40,6 @@ services:
       ADMIN_ID_CARD: ${ADMIN_ID_CARD:-}
       ADMIN_PHONE: ${ADMIN_PHONE:-}
       UPLOAD_DIR: /data/uploads
-      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-scmkey}
-      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-chenglian-livekit-default-secret-change-me-0123456789}
-      LIVEKIT_INTERNAL_URL: http://livekit:7880
     volumes:
       - upload_data:/data/uploads
     ports:
@@ -55,28 +52,6 @@ services:
       retries: 12
       start_period: 40s
 
-  # 在线会议（摄像头、麦克风、屏幕共享）。浏览器经前端 nginx 的 /livekit/ 连信令，媒体走下面的 UDP/TCP 端口。
-  # 本机演示无需配置；同一局域网内别的电脑要参加，需在 .env 里把 HOST_IP 设为运行本系统那台电脑的局域网 IP。
-  livekit:
-    image: livekit/livekit-server:v1.7.2
-    container_name: chenglian-livekit
-    mem_limit: 200m
-    restart: unless-stopped
-    environment:
-      LIVEKIT_CONFIG: |
-        port: 7880
-        rtc:
-          tcp_port: 7881
-          port_range_start: 50000
-          port_range_end: 50100
-          use_external_ip: false
-          node_ip: ${HOST_IP:-127.0.0.1}
-        keys:
-          ${LIVEKIT_API_KEY:-scmkey}: ${LIVEKIT_API_SECRET:-chenglian-livekit-default-secret-change-me-0123456789}
-    ports:
-      - "7881:7881"
-      - "50000-50100:50000-50100/udp"
-
   frontend:
     build: ./frontend
     container_name: chenglian-frontend
@@ -85,8 +60,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-      livekit:
-        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
       interval: 15s

@@ -3,22 +3,17 @@ package com.chenglian.scm.console;
 import com.chenglian.scm.security.OnlineTracker;
 import com.chenglian.scm.security.SessionGuard;
 import com.chenglian.scm.system.DemoInitializer;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.lang.management.ManagementFactory;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.*;
 
 /**
  * 命令提示框的「状态 / 排查 / 用户处理」类命令。名字尽量短、好记：
- * status、online、whoami、livekit、db、logs、unlock、kick、disable、enable、reset2fa、demopwd、clearcache、backup。
+ * status、online、whoami、db、logs、unlock、kick、disable、enable、reset2fa、demopwd、clearcache、backup。
  * 这些命令都不破坏数据，所以不需要二次确认（会改动账号状态的会写入操作日志）。
  */
 @Component
@@ -29,8 +24,6 @@ public class ConsoleExtras {
     private final OnlineTracker online;
     private final SessionGuard guard;
     private final org.springframework.security.crypto.password.PasswordEncoder encoder;
-    @Value("${scm.livekit.internal-url:http://livekit:7880}")
-    private String livekitUrl;
 
     public ConsoleExtras(JdbcTemplate db, ServiceFlags flags, OnlineTracker online, SessionGuard guard,
                          org.springframework.security.crypto.password.PasswordEncoder encoder) {
@@ -78,20 +71,6 @@ public class ConsoleExtras {
     public List<String> whoami(String adminName, java.time.LocalDateTime expires) {
         long left = Math.max(0, java.time.Duration.between(java.time.LocalDateTime.now(), expires).toMinutes());
         return List.of("当前管理员：" + adminName, "本次会话还剩 " + left + " 分钟（超时后需重新验证身份）。");
-    }
-
-    public List<String> livekit() {
-        try {
-            HttpClient c = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
-            HttpResponse<String> resp = c.send(HttpRequest.newBuilder(URI.create(livekitUrl)).timeout(Duration.ofSeconds(3)).GET().build(), HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() < 500) {
-                return List.of("会议服务（livekit）可以连通，状态码 " + resp.statusCode() + "。",
-                        "如果浏览器里仍然进不了会议，问题在媒体端口：请检查 .env 的 HOST_IP 是否为服务器公网 IP，", "以及云防火墙是否放行 TCP 7881、UDP 50000-50100。");
-            }
-            return List.of("会议服务返回异常状态码 " + resp.statusCode() + "，请在服务器上执行 docker logs chenglian-livekit --tail 50 查看。");
-        } catch (Exception e) {
-            return List.of("连不上会议服务（" + livekitUrl + "）：" + e.getClass().getSimpleName(), "请在服务器上执行 docker ps 确认 chenglian-livekit 在运行，再看 docker logs chenglian-livekit --tail 50。");
-        }
     }
 
     public List<String> dbCheck() {

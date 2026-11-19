@@ -11,18 +11,6 @@ location /api/ {
   proxy_read_timeout 60s;
 }
 
-# 会议录制上传：文件可能很大，直接流式转发
-location ~ ^/api/meetings/\d+/recordings$ {
-  client_max_body_size 2g;
-  proxy_request_buffering off;
-  proxy_pass http://backend:8080;
-  proxy_set_header Host $host;
-  proxy_set_header X-Real-IP $remote_addr;
-  proxy_set_header X-Forwarded-For $remote_addr;
-  proxy_read_timeout 1800s;
-  proxy_send_timeout 1800s;
-}
-
 location /api/migration/ {
   client_max_body_size 2g;
   proxy_request_buffering off;
@@ -35,16 +23,6 @@ location /api/migration/ {
   proxy_send_timeout 1800s;
 }
 
-# 在线会议信令（WebSocket）转发到 livekit 容器
-location /livekit/ {
-  proxy_pass http://livekit:7880/;
-  proxy_http_version 1.1;
-  proxy_set_header Upgrade $http_upgrade;
-  proxy_set_header Connection "upgrade";
-  proxy_set_header Host $host;
-  proxy_read_timeout 3600s;
-  proxy_send_timeout 3600s;
-}
 
 # 带哈希的静态资源：浏览器缓存一年，第二次打开几乎不用再下载
 location /assets/ {
