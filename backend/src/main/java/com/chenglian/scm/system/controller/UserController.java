@@ -40,6 +40,7 @@ public class UserController {
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.chenglian.scm.system.service.UserPurgeService purger;
     private final com.chenglian.scm.cloud.CloudService cloud;
+    private final com.chenglian.scm.system.service.RecoveryCodes recovery;
 
     @GetMapping
     public Result<Page<SysUser>> page(@RequestParam(defaultValue = "1") long current,
@@ -166,6 +167,7 @@ public class UserController {
     @PostMapping("/{id}/reset-2fa")
     public Result<Void> reset2fa(@PathVariable Long id) {
         jdbc.update("UPDATE sys_user SET twofa_enabled=0, twofa_secret=NULL, session_ver=session_ver+1 WHERE id=?", id);
+        recovery.clear(id);
         return Result.ok();
     }
 

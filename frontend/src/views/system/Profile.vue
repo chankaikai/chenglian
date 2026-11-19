@@ -49,6 +49,24 @@
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
         <p v-if="e.address && form.address === e.address && revealed === false" class="tip">家庭住址当前是打码显示。如需修改，请先点上面「个人信息」里的小眼睛验证身份，再回来修改。</p>
 
+        <h4 style="margin: 26px 0 10px">2FA 备用恢复码</h4>
+        <p class="tip" style="margin-top: 0">手机丢失或验证器用不了时，可用恢复码代替 6 位验证码登录，每个码只能用一次。{{ p.twofaEnabled ? `当前还剩 ${p.recoveryLeft || 0} 个可用。` : '需要先绑定两步验证。' }}重新生成后，旧的恢复码全部作废。</p>
+        <el-button :disabled="!p.twofaEnabled" @click="rc.open = true; rc.password = ''; rc.code = ''; rc.codes = []">生成新的恢复码</el-button>
+        <el-dialog v-model="rc.open" title="2FA 备用恢复码" width="440px" :close-on-click-modal="false">
+          <template v-if="!rc.codes.length">
+            <el-input v-model="rc.password" type="password" show-password placeholder="当前账号密码" style="margin-bottom: 10px" />
+            <el-input v-model="rc.code" maxlength="6" placeholder="验证器中的 6 位验证码" />
+          </template>
+          <template v-else>
+            <p class="tip" style="margin-top: 0">请现在抄写或保存，关闭后不会再显示。</p>
+            <div class="rcodes"><code v-for="c in rc.codes" :key="c">{{ c }}</code></div>
+          </template>
+          <template #footer>
+            <el-button @click="rc.open = false">{{ rc.codes.length ? '我已保存' : '取消' }}</el-button>
+            <el-button v-if="!rc.codes.length" type="primary" :loading="rc.loading" @click="makeCodes">生成</el-button>
+          </template>
+        </el-dialog>
+
         <h4 style="margin: 26px 0 10px">修改个人ID</h4>
         <p class="tip" style="margin-top: 0">个人ID 可用于登录，只能包含英文字母、数字和下划线（4-32 位），必须全系统唯一，每 30 天可修改一次。修改前请先点「检测」。</p>
         <div v-if="p.demo || p.username === 'admin'" class="tip">该账号的个人ID 不可修改。</div>
@@ -96,6 +114,14 @@ const route = useRoute()
 const p = reactive({ roleNames: [] })
 const e = reactive({})
 const form = reactive({ countryCode: '', countryName: '', province: '', city: '', county: '', address: '', nativePlace: '' })
+const rc = reactive({ open: false, password: '', code: '', codes: [], loading: false })
+async function makeCodes() {
+  rc.loading = true
+  try {
+    const d = await http.post('/profile/recovery', { password: rc.password, code: rc.code })
+    rc.codes = d.codes; rc.password = ''; rc.code = ''; load()
+  } finally { rc.loading = false }
+}
 const basic = reactive({ realName: '', gender: '', idCard: '', phone: '' })
 const loading = ref(false), saving = ref(false), changing = ref(false)
 const tab = ref(route.query.tab === 'edit' ? 'edit' : 'view')
@@ -169,6 +195,8 @@ onMounted(load)
 </script>
 
 <style scoped>
+.rcodes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rcodes code { padding: 6px 8px; background: var(--el-fill-color-light); border-radius: 6px; font-size: 15px; text-align: center; letter-spacing: 1px; }
 .wrap { padding: 22px; max-width: 860px; }
 .top { display: flex; gap: 18px; align-items: center; margin-bottom: 14px; }
 .top h3 { margin: 0 0 6px; }

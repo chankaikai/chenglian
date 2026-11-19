@@ -60,6 +60,8 @@ services:
       ADMIN_ID_CARD: ${ADMIN_ID_CARD:-}
       ADMIN_PHONE: ${ADMIN_PHONE:-}
       UPLOAD_DIR: /data/uploads
+      SCM_STRICT: ${SCM_STRICT:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
     volumes:
       - upload_data:/data/uploads
     ports:

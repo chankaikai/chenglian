@@ -144,8 +144,8 @@
 
       <!-- 2FA 验证 -->
       <template v-else>
-        <p class="hello">请输入验证器 App 中显示的 6 位安全码</p>
-        <el-input v-model="code" size="large" maxlength="6" placeholder="6 位验证码" class="otp" autofocus @keyup.enter="verify" />
+        <p class="hello">请输入验证器 App 中显示的 6 位安全码；手机不在身边时，可输入一个备用恢复码（每个只能用一次）</p>
+        <el-input v-model="code" size="large" maxlength="11" placeholder="6 位验证码 / 备用恢复码" class="otp" autofocus @keyup.enter="verify" />
         <div v-if="error" class="err">{{ error }}</div>
         <el-button type="primary" size="large" class="btn" :loading="loading" @click="verify">验证并登录</el-button>
         <a href="#" class="back" @click.prevent="reset">返回</a>
@@ -289,7 +289,7 @@ async function skip() {
 
 async function verify() {
   error.value = ''
-  if (!/^\d{6}$/.test(code.value)) return fail('请输入 6 位数字验证码')
+  if (!/^\d{6}$/.test(code.value) && !/^[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}$/.test(code.value.trim())) return fail('请输入 6 位验证码，或一个备用恢复码')
   loading.value = true
   try {
     const d = await auth.verify2fa(otp.ticket, code.value)

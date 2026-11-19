@@ -42,6 +42,7 @@ spring:
         - classpath:db/schema-sc-settle.sql
         - classpath:db/schema-sc-count.sql
         - classpath:db/schema-v1.6.sql
+        - classpath:db/schema-v1.13.sql
         - classpath:db/schema-v0.9.sql
         - classpath:db/schema-v0.11.sql
         - classpath:db/schema-v0.14.sql
@@ -73,6 +74,8 @@ scm:
   cloud:
     default-quota-gb: ${CLOUD_QUOTA_GB:20}
   upload-dir: ${UPLOAD_DIR:/data/uploads}
+  cors-origins: ${CORS_ORIGINS:}
+  strict: ${SCM_STRICT:false}
   jwt:
     secret: ${JWT_SECRET:chenglian-scm-default-secret-key-please-change-in-production-0123456789}
     expire-hours: 12

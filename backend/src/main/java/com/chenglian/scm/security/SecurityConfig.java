@@ -59,10 +59,15 @@ public class SecurityConfig {
         return http.build();
     }
 
+    @org.springframework.beans.factory.annotation.Value("${scm.cors-origins:}")
+    private String corsOrigins;
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration c = new CorsConfiguration();
-        c.setAllowedOriginPatterns(List.of("*"));
+        // 默认不开放任何跨域来源（前端经 nginx 同源访问）；确需跨域时用环境变量 CORS_ORIGINS 指定，逗号分隔
+        List<String> origins = java.util.Arrays.stream(corsOrigins.split(",")).map(String::trim).filter(x -> !x.isEmpty()).toList();
+        if (!origins.isEmpty()) c.setAllowedOriginPatterns(origins);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         c.setAllowedHeaders(List.of("*"));
         UrlBasedCorsConfigurationSource s = new UrlBasedCorsConfigurationSource();

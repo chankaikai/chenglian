@@ -45,6 +45,7 @@ public class AuthService {
     private final JdbcTemplate jdbc;
     private final com.chenglian.scm.security.IpGeo geo;
     private final AccountRules rules;
+    private final RecoveryCodes recovery;
     private final com.chenglian.scm.console.ServiceFlags flags;
 
     /** 支持 个人ID / 工号 / 手机号 / 身份证号 + 密码登录 */
@@ -129,12 +130,13 @@ public class AuthService {
             tickets.remove(ticket == null ? "" : ticket);
             throw new BizException(401, "验证已超时，请重新输入密码登录");
         }
-        if (!TotpUtil.verify(p.secret(), code == null ? "" : code.trim())) {
+        boolean viaRecovery = !p.setup() && recovery.consume(p.userId(), code);
+        if (!viaRecovery && !TotpUtil.verify(p.secret(), code == null ? "" : code.trim())) {
             if (++p.fails()[0] >= TICKET_MAX_FAIL) {
                 tickets.remove(ticket);
                 throw new BizException(401, "验证码错误次数过多，请重新输入密码登录");
             }
-            throw new BizException(401, "验证码不正确，请查看验证器中的最新 6 位数字");
+            throw new BizException(401, "验证码不正确，请查看验证器中的最新 6 位数字（也可输入一个备用恢复码）");
         }
         tickets.remove(ticket);
         SysUser u = userMapper.selectById(p.userId());

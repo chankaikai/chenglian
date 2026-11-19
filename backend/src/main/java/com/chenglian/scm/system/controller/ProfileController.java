@@ -32,6 +32,7 @@ public class ProfileController {
 
     private final JdbcTemplate jdbc;
     private final AccountRules rules;
+    private final com.chenglian.scm.system.service.RecoveryCodes recovery;
     private final AuthService authService;
     private final ChatService chat;
     private final PasswordEncoder encoder;
@@ -55,6 +56,7 @@ public class ProfileController {
         r.put("roleNames", roleNames);
         r.put("twofaEnabled", ((Number) u.get("twofa_enabled")).intValue() == 1);
         r.put("requires2fa", AccountRules.requires2fa(CurrentUser.get().getRoles()) || ((Number) u.get("force_2fa")).intValue() == 1);
+        r.put("recoveryLeft", recovery.remaining(id));
         r.put("demo", ((Number) u.get("demo_flag")).intValue() == 1);
         LocalDateTime at = Times.ldt(u.get("username_changed_at"));
         r.put("usernameChangedAt", at);
@@ -108,6 +110,24 @@ public class ProfileController {
                 id, code, country, prov, city, county, addr, nat, done ? 1 : 0);
         if (!done) throw new BizException("国别、省/州、市、家庭住址为必填（县/区可以不填）");
         return Result.ok(ext(id, false));
+    }
+
+    /** 生成新的 2FA 备用恢复码（旧码全部作废）：需要当前密码和一个有效的 6 位验证码。 */
+    @PostMapping("/recovery")
+    public Result<Map<String, Object>> newRecovery(@RequestBody Map<String, String> b) {
+        long id = CurrentUser.get().getUserId();
+        if (kv.get("reveal:lock:" + id) != null) throw new BizException("验证失败次数过多，请 10 分钟后再试");
+        Map<String, Object> u = jdbc.queryForMap("SELECT password, twofa_enabled, twofa_secret FROM sys_user WHERE id=?", id);
+        if (((Number) u.get("twofa_enabled")).intValue() != 1) throw new BizException("请先绑定两步验证（2FA）后再生成备用恢复码");
+        String code = b.get("code") == null ? "" : b.get("code").trim();
+        boolean ok = b.get("password") != null && encoder.matches(b.get("password"), (String) u.get("password"))
+                && TotpUtil.verify((String) u.get("twofa_secret"), code);
+        if (!ok) {
+            if (kv.incr("reveal:fail:" + id, java.time.Duration.ofMinutes(10)) >= 5) { kv.set("reveal:lock:" + id, "1", java.time.Duration.ofMinutes(10)); kv.del("reveal:fail:" + id); }
+            throw new BizException("密码或验证码不正确");
+        }
+        kv.del("reveal:fail:" + id);
+        return Result.ok(Map.of("codes", recovery.regenerate(id)));
     }
 
     /** 本人修改基础信息：姓名、性别、身份证号、手机号（打码值表示未改动）。 */

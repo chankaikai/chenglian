@@ -13,7 +13,7 @@ import java.util.Map;
 @Service
 public class UserPurgeService {
 
-    private static final String[] TABLES = {"sys_user_role", "sys_user_profile", "sys_user_ui", "sys_user_workbench", "cloud_quota", "cloud_release_queue",
+    private static final String[] TABLES = {"sys_user_role", "sys_user_profile", "sys_user_recovery", "sys_user_ui", "sys_user_workbench", "cloud_quota", "cloud_release_queue",
             "cloud_folder", "chat_member", "chat_favorite", "chat_draft", "chat_message_hidden", "chat_mute"};
 
     private final JdbcTemplate jdbc;

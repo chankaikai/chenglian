@@ -201,6 +201,9 @@ public class OpsController {
         }
     }
 
+    @org.springframework.beans.factory.annotation.Value("${scm.cors-origins:}")
+    private String corsOrigins;
+
     /** 传输与跨域安全状态（只读）：HTTPS 由前置 nginx 负责，这里只报告当前请求是否走了 HTTPS */
     @GetMapping("/security")
     public Result<Map<String, Object>> security(HttpServletRequest req) {
@@ -208,7 +211,7 @@ public class OpsController {
         String proto = req.getHeader("X-Forwarded-Proto");
         m.put("https", req.isSecure() || "https".equalsIgnoreCase(proto));
         m.put("clientIp", ClientIp.of(req));
-        m.put("corsOrigins", "*（允许任意来源，生产环境建议在反向代理收紧）");
+        m.put("corsOrigins", corsOrigins.isBlank() ? "仅同源（未开放跨域）" : corsOrigins);
         m.put("whitelistEnforced", ipRules.enforced());
         return Result.ok(m);
     }

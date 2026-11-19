@@ -23,6 +23,20 @@ services:
       retries: 40
       start_period: 20s
 
+  redis:
+    image: redis:7-alpine
+    container_name: chenglian-redis
+    mem_limit: 80m
+    restart: unless-stopped
+    command: redis-server --appendonly yes --appendfsync everysec --maxmemory 48mb --maxmemory-policy noeviction --requirepass ${REDIS_PASSWORD:-chenglian-redis}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a ${REDIS_PASSWORD:-chenglian-redis} ping 2>/dev/null | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   backend:
     image: ${BACKEND_IMAGE:-ghcr.io/chenjun122148/supply-chain-collaborative-management-system-backend:latest}
     container_name: chenglian-backend
@@ -31,7 +45,12 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-chenglian-redis}
       DB_HOST: mysql
       DB_PORT: 3306
       DB_NAME: chenglian
@@ -42,6 +61,8 @@ services:
       ADMIN_ID_CARD: ${ADMIN_ID_CARD:-}
       ADMIN_PHONE: ${ADMIN_PHONE:-}
       UPLOAD_DIR: /data/uploads
+      SCM_STRICT: ${SCM_STRICT:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
     volumes:
       - upload_data:/data/uploads
     ports:
@@ -79,6 +100,7 @@ services:
       - "443:443"
 
 volumes:
+  redis_data:
   certs_data:
   mysql_data:
   upload_data:

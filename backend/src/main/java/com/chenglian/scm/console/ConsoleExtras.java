@@ -148,6 +148,7 @@ public class ConsoleExtras {
         Map<String, Object> u = find(key);
         if (u == null) return List.of("未找到用户：" + key);
         db.update("UPDATE sys_user SET twofa_enabled=0, twofa_secret=NULL WHERE id=?", u.get("id"));
+        db.update("DELETE FROM sys_user_recovery WHERE user_id=?", u.get("id"));
         audit(by, "reset2fa", "清除 " + u.get("username") + " 的两步验证绑定");
         return List.of("已清除 " + u.get("real_name") + "（" + u.get("username") + "）的 2FA 绑定，下次登录时会重新引导绑定。");
     }
