@@ -190,8 +190,13 @@ public class BackupService {
                 Files.deleteIfExists(p);
                 throw e;
             }
-            verify(p);   // 写完立刻读回校验，坏备份不入库
-            Files.writeString(p.resolveSibling(name + ".sha256"), sha256(p));
+            try {
+                verify(p);   // 写完立刻读回校验，坏备份不入库
+                Files.writeString(p.resolveSibling(name + ".sha256"), sha256(p));
+            } catch (Exception e) {
+                deleteBackupFiles(name);   // 校验没过的文件不留在磁盘上
+                throw e;
+            }
             copyOffsite(p);
             long size = Files.size(p);
             jdbc.update("INSERT INTO sys_backup (file_name,kind,size_bytes,table_count,row_count,created_by,created_at) VALUES (?,?,?,?,?,?,NOW())", name, kind, size, tables, rows, user);
