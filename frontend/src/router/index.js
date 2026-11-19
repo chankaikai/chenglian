@@ -19,7 +19,6 @@ const routes = [
       { path: 'nexus/s/:token', meta: { title: 'Nexus 共享协同' }, component: () => import('../views/nexus/NexusShared.vue') },
       { path: 'nexus/edit/:id', meta: { title: 'Nexus 编辑' }, component: () => import('../views/nexus/NexusEditor.vue') },
       { path: 'mail', meta: { title: '站内信' }, component: () => import('../views/MailView.vue') },
-      { path: 'handover', meta: { title: '部门文件与交接' }, component: () => import('../views/HandoverView.vue') },
       { path: 'chat', meta: { title: '群组空间' }, component: () => import('../views/ChatView.vue') },
       { path: 'messages', meta: { title: '系统通知' }, component: () => import('../views/system/Messages.vue') },
       { path: 'workflow/todo', meta: { title: '审批中心' }, component: () => import('../views/workflow/Todo.vue') },

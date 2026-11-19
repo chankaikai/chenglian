@@ -11,7 +11,6 @@
         <el-sub-menu index="collab">
           <template #title><el-icon><ChatDotRound /></el-icon><span>{{ t('协同办公') }}</span><el-badge v-if="mailUnread + chatUnread > 0" :value="mailUnread + chatUnread" :max="99" class="todo-badge" /></template>
           <el-menu-item index="/cloud">{{ t('云上云') }}</el-menu-item>
-          <el-menu-item index="/handover">{{ t('部门文件与交接') }}</el-menu-item>
           <el-menu-item index="/nexus">{{ t('Nexus 在线办公') }}</el-menu-item>
           <el-menu-item index="/mail">{{ t('站内信') }}<el-badge v-if="mailUnread > 0" :value="mailUnread" class="todo-badge" /></el-menu-item>
           <el-menu-item index="/chat">{{ t('群组空间') }}<el-badge v-if="chatUnread > 0" :value="chatUnread" class="todo-badge" /></el-menu-item>

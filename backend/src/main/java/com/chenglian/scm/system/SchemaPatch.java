@@ -55,6 +55,10 @@ public class SchemaPatch implements ApplicationRunner {
                 if (n == null || n == 0) jdbc.execute("ALTER TABLE " + tb + " ADD COLUMN ip_region VARCHAR(100) NULL COMMENT 'IP 归属地'");
             } catch (Exception e) { log.warn("{} 补列失败：{}", tb, e.getMessage()); }
         }
+        // 已取消的功能：在线会议、部门文件与交接。清理旧库里遗留的表（不存在则跳过）
+        for (String tb : new String[]{"mt_attendee", "mt_meeting", "cloud_handover_notice"}) {
+            try { jdbc.execute("DROP TABLE IF EXISTS " + tb); } catch (Exception e) { log.warn("删除旧表 {} 失败：{}", tb, e.getMessage()); }
+        }
         for (String[] c : new String[][]{{"pay_bank", "VARCHAR(20) NULL COMMENT '付款银行代码'"}, {"pay_ref", "VARCHAR(60) NULL COMMENT '付款流水号'"}}) {   // 应付账单补付款信息
             try {
                 Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sc_payable' AND COLUMN_NAME=?", Integer.class, c[0]);

@@ -38,7 +38,6 @@ spring:
         - classpath:db/schema-v0.9.sql
         - classpath:db/schema-v0.11.sql
         - classpath:db/schema-v0.14.sql
-        - classpath:db/schema-v0.16.sql
         - classpath:db/schema-v0.17.sql
         - classpath:db/schema-v0.18.sql
         - classpath:db/schema-v0.19.sql

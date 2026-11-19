@@ -33,10 +33,18 @@
             <el-tag v-else type="info">{{ p.demo ? '演示账号无需 2FA' : '当前角色无需 2FA' }}</el-tag>
           </el-descriptions-item>
         </el-descriptions>
-        <p class="tip">敏感信息默认打码；点小眼睛输入当前账号密码即可查看（已开启 2FA 的账号还需输入验证码），查看后 2 分钟自动重新打码。姓名、工号、身份证号、手机号、职位、部门、角色为只读，由经理或管理员在用户管理中修改。</p>
+        <p class="tip">敏感信息默认打码；点小眼睛输入当前账号密码即可查看（已开启 2FA 的账号还需输入验证码），查看后 2 分钟自动重新打码。工号、职位、部门、角色为只读，由经理或管理员在用户管理中修改。</p>
       </el-tab-pane>
 
       <el-tab-pane label="个人信息维护" name="edit">
+        <h4 style="margin: 0 0 10px">基础信息</h4>
+        <el-form :model="basic" label-width="90px" style="max-width: 520px">
+          <el-form-item label="姓名"><el-input v-model="basic.realName" maxlength="50" /></el-form-item>
+          <el-form-item label="性别"><el-radio-group v-model="basic.gender"><el-radio value="M">男</el-radio><el-radio value="F">女</el-radio></el-radio-group></el-form-item>
+          <el-form-item label="身份证号"><el-input v-model="basic.idCard" maxlength="18" placeholder="18 位；带 * 的打码值表示不修改" /></el-form-item>
+          <el-form-item label="手机号"><el-input v-model="basic.phone" maxlength="11" placeholder="11 位；带 * 的打码值表示不修改" /></el-form-item>
+        </el-form>
+        <h4 style="margin: 16px 0 10px">地区与住址</h4>
         <ProfileExtForm :model-value="form" />
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
         <p v-if="e.address && form.address === e.address && revealed === false" class="tip">家庭住址当前是打码显示。如需修改，请先点上面「个人信息」里的小眼睛验证身份，再回来修改。</p>
@@ -88,9 +96,10 @@ const route = useRoute()
 const p = reactive({ roleNames: [] })
 const e = reactive({})
 const form = reactive({ countryCode: '', countryName: '', province: '', city: '', county: '', address: '', nativePlace: '' })
+const basic = reactive({ realName: '', gender: '', idCard: '', phone: '' })
 const loading = ref(false), saving = ref(false), changing = ref(false)
 const tab = ref(route.query.tab === 'edit' ? 'edit' : 'view')
-watch(() => route.query.tab, (v) => { tab.value = v === 'edit' ? 'edit' : 'view' })
+watch(() => route.query.tab, (v) => { tab.value = v === 'edit' ? 'edit' : 'view'; load() })
 const nu = ref(''), checked = ref(false), msg = ref('')
 
 // 小眼睛：验证通过后在内存里持有明文 2 分钟
@@ -129,13 +138,17 @@ async function load() {
     Object.assign(p, await http.get('/profile'))
     Object.assign(e, await http.get('/profile/ext'))
     Object.keys(form).forEach((k) => { form[k] = e[k] || '' })
+    Object.assign(basic, { realName: p.realName || '', gender: p.gender || '', idCard: p.idCard || '', phone: p.phone || '' })
   } finally { loading.value = false }
 }
 async function save() {
   saving.value = true
   try {
+    await http.put('/profile/basic', basic)
     Object.assign(e, await http.put('/profile/ext', form))
-    auth.user.profileDone = true; ElMessage.success('已保存')
+    auth.user.profileDone = true
+    auth.setToken(auth.token, { realName: basic.realName })
+    hide(); await load(); ElMessage.success('已保存')
   } finally { saving.value = false }
 }
 async function check() {

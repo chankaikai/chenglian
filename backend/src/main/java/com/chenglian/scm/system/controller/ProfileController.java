@@ -111,6 +111,30 @@ public class ProfileController {
         return Result.ok(ext(id, false));
     }
 
+    /** 本人修改基础信息：姓名、性别、身份证号、手机号（打码值表示未改动）。 */
+    @PutMapping("/basic")
+    @Transactional
+    public Result<Void> saveBasic(@RequestBody Map<String, Object> b) {
+        long id = CurrentUser.get().getUserId();
+        Map<String, Object> u = jdbc.queryForMap("SELECT real_name, gender, id_card, phone, demo_flag FROM sys_user WHERE id=?", id);
+        if (((Number) u.get("demo_flag")).intValue() == 1) throw new BizException("演示账号的个人信息不能修改");
+        String name = clean(b.get("realName"), 50);
+        if (name == null) throw new BizException("请填写姓名");
+        String gender = clean(b.get("gender"), 1);
+        if (gender != null && !gender.matches("[MF]")) throw new BizException("性别只能是男或女");
+        String idCard = clean(b.get("idCard"), 18), phone = clean(b.get("phone"), 11);
+        if (idCard != null && idCard.contains("*")) idCard = (String) u.get("id_card");
+        else if (idCard != null) idCard = idCard.toUpperCase();
+        if (phone != null && phone.contains("*")) phone = (String) u.get("phone");
+        AccountRules.checkIdCard(idCard);
+        AccountRules.checkPhone(phone);
+        rules.requireFree("手机号", phone, id);
+        rules.requireFree("身份证号", idCard, id);
+        jdbc.update("UPDATE sys_user SET real_name=?, gender=?, id_card=?, phone=? WHERE id=?", name, gender, idCard, phone, id);
+        chat.syncAll();
+        return Result.ok();
+    }
+
     /** 点小眼睛：输入当前密码，开了 2FA 的账号还要输入 6 位验证码，通过后返回敏感信息明文（前端只在内存里短暂显示）。 */
     @PostMapping("/reveal")
     public Result<Map<String, Object>> reveal(@RequestBody Map<String, String> b) {

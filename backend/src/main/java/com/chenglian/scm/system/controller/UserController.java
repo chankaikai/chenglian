@@ -39,6 +39,7 @@ public class UserController {
     private final com.chenglian.scm.chat.ChatService chat;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.chenglian.scm.system.service.UserPurgeService purger;
+    private final com.chenglian.scm.cloud.CloudService cloud;
 
     @GetMapping
     public Result<Page<SysUser>> page(@RequestParam(defaultValue = "1") long current,
@@ -183,8 +184,7 @@ public class UserController {
                 + "WHERE r.code='ADMIN' AND u.status=1 AND u.id<>?", Integer.class, id);
         Integer isAdmin = jdbc.queryForObject("SELECT COUNT(*) FROM sys_user_role ur JOIN sys_role r ON r.id=ur.role_id WHERE ur.user_id=? AND r.code='ADMIN'", Integer.class, id);
         if (isAdmin != null && isAdmin > 0 && (otherAdmins == null || otherAdmins == 0)) throw new BizException("这是最后一个可用的管理员，不能删除");
-        int files = purger.cloudFiles(id);
-        if (files > 0) throw new BizException("该用户的云上云里还有 " + files + " 个文件，请先在「部门文件与交接」里交接，或在云上云里释放其空间后再删除");
+        cloud.releaseUser(id);   // 一并释放其云上云空间
         purger.purge(id, com.chenglian.scm.security.CurrentUser.get().getUsername());
         return Result.ok();
     }
