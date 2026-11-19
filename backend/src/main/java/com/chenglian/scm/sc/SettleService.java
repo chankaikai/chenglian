@@ -35,7 +35,7 @@ public class SettleService {
         BigDecimal ok = Biz.str(body, "acceptQty") == null ? recv : Biz.dec(body, "acceptQty", "合格数量");
         if (ok.compareTo(recv) > 0) throw new BizException("合格数量不能超过实收数量 " + recv.stripTrailingZeros().toPlainString());
         BigDecimal bad = recv.subtract(ok);
-        String result = bad.signum() == 0 ? "PASS" : ok.signum() == 0 ? "FAIL" : "PARTIAL";
+        String result = acceptResult(ok, bad);
         long orderId = ((Number) s.get("order_id")).longValue();
         String no = docNos.next("AC");
         long id = biz.insert("INSERT INTO sc_accept (no,shipment_id,order_id,supplier_id,buyer,sku_id,recv_qty,accept_qty,reject_qty,result,remark,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -50,11 +50,21 @@ public class SettleService {
             BigDecimal price = (BigDecimal) biz.one("SELECT price FROM sc_order_item WHERE id=?", "订单明细不存在", item.get("order_item_id")).get("price");
             String sn = docNos.next("ST");
             long stId = biz.insert("INSERT INTO sc_statement (no,accept_id,order_id,supplier_id,buyer,qty,amount,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    sn, id, orderId, sid, s.get("buyer"), ok, ok.multiply(price).setScale(2, java.math.RoundingMode.HALF_UP), "PENDING_BUYER", "system", Biz.now());
+                    sn, id, orderId, sid, s.get("buyer"), ok, statementAmount(ok, price), "PENDING_BUYER", "system", Biz.now());
             biz.notifyUser((String) s.get("buyer"), false, "对账单已生成：" + sn, "验收合格 " + ok.stripTrailingZeros().toPlainString() + "，请核对金额、数量和发票", "STATEMENT", stId, sn);
         }
         refreshOrder(orderId);
         return id;
+    }
+
+    /** 验收结论：全部合格 PASS，全部不合格 FAIL，其余 PARTIAL */
+    static String acceptResult(BigDecimal ok, BigDecimal bad) {
+        return bad.signum() == 0 ? "PASS" : ok.signum() == 0 ? "FAIL" : "PARTIAL";
+    }
+
+    /** 对账金额 = 合格数量 × 订单单价，四舍五入到分 */
+    static BigDecimal statementAmount(BigDecimal acceptedQty, BigDecimal price) {
+        return acceptedQty.multiply(price).setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     /** 订单全部验收 → ACCEPTED；ACCEPTED 且对账单都已结算 → CLOSED */
