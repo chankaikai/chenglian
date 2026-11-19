@@ -8,7 +8,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-chenglian123}
       TZ: Asia/Shanghai
     # 小内存服务器：关闭 performance_schema（省约 400MB），限制缓冲池
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --performance-schema=OFF --innodb-buffer-pool-size=160M --innodb-log-buffer-size=8M --key-buffer-size=8M --tmp-table-size=32M --max-heap-table-size=32M --max-connections=60 --table-open-cache=400 --log-bin=/var/lib/mysql/binlog --server-id=1 --binlog-format=ROW --binlog-expire-logs-seconds=604800
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --performance-schema=OFF --innodb-buffer-pool-size=160M --innodb-log-buffer-size=8M --key-buffer-size=8M --tmp-table-size=32M --max-heap-table-size=32M --max-connections=60 --table-open-cache=400 --log-bin=/var/lib/mysql/binlog --server-id=1 --binlog-format=ROW --binlog-expire-logs-seconds=604800 --slow-query-log=1 --log-output=TABLE --long-query-time=1
     ports:
       - "${MYSQL_HOST_PORT:-13307}:3306"
     volumes:

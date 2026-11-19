@@ -33,11 +33,14 @@ public class AttachmentController {
     @GetMapping("/{attId}/download")
     public ResponseEntity<FileSystemResource> download(@PathVariable Long attId) {
         Attachment a = service.get(attId);
-        String ct = a.getStoredName().endsWith(".pdf") ? "application/pdf"
-                : a.getStoredName().endsWith(".png") ? "image/png" : a.getStoredName().endsWith(".webp") ? "image/webp" : "image/jpeg";
+        String n = a.getStoredName();
+        boolean inline = n.endsWith(".pdf") || n.endsWith(".png") || n.endsWith(".webp") || n.endsWith(".jpg") || n.endsWith(".jpeg");
+        String ct = n.endsWith(".pdf") ? "application/pdf" : n.endsWith(".png") ? "image/png" : n.endsWith(".webp") ? "image/webp" : inline ? "image/jpeg" : "application/octet-stream";
+        ContentDisposition cd = (inline ? ContentDisposition.inline() : ContentDisposition.attachment()).filename(a.getFileName(), StandardCharsets.UTF_8).build();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(ct))
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(a.getFileName(), StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, cd.toString())
                 .body(new FileSystemResource(service.path(a)));
     }
 

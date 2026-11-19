@@ -13,7 +13,7 @@
           <el-descriptions-item label="磁盘（可用/总）">{{ s.diskFreeGb ?? '-' }} / {{ s.diskTotalGb ?? '-' }} GB</el-descriptions-item>
           <el-descriptions-item label="数据库"><el-tag :type="s.dbOk ? 'success' : 'danger'" size="small">{{ s.dbOk ? '正常' : '异常' }}</el-tag> {{ s.dbPingMs }} ms</el-descriptions-item>
           <el-descriptions-item label="数据库连接数">{{ s.dbThreadsconnected ?? '-' }}</el-descriptions-item>
-          <el-descriptions-item label="数据库累计慢查询数">{{ s.dbSlowqueries ?? '-' }}（需 MySQL 开启慢查询日志才会累计）</el-descriptions-item>
+          <el-descriptions-item label="数据库累计慢查询数">{{ s.dbSlowqueries ?? '-' }}（超过 1 秒的查询，明细见「接口监控」页底部）</el-descriptions-item>
         </el-descriptions>
         <h4>传输与跨域</h4>
         <el-descriptions :column="2" border>
@@ -42,11 +42,18 @@
           <el-table-column prop="at" label="时间" width="170" /><el-table-column prop="api" label="接口" min-width="260" />
           <el-table-column prop="ms" label="耗时(ms)" width="110" /><el-table-column prop="status" label="状态码" width="90" />
         </el-table>
+        <h4>数据库慢查询明细（最近 100 条，超过 1 秒） <el-button size="small" :icon="Refresh" @click="loadSlowSql">刷新</el-button> <el-button size="small" type="danger" plain @click="clearSlowSql">清空</el-button></h4>
+        <el-table :data="slowSql" size="small" empty-text="暂无慢查询" max-height="320">
+          <el-table-column prop="at" label="时间" width="170" />
+          <el-table-column prop="seconds" label="耗时(秒)" width="100" :formatter="(r) => Number(r.seconds).toFixed(2)" />
+          <el-table-column prop="rowsExamined" label="扫描行数" width="100" /><el-table-column prop="rowsSent" label="返回行数" width="100" />
+          <el-table-column prop="sqlText" label="SQL" min-width="360" show-overflow-tooltip />
+        </el-table>
       </el-tab-pane>
 
       <el-tab-pane label="数据备份" name="backup">
         <el-alert type="info" :closable="false" show-icon style="margin-bottom: 12px"
-                  title="整库全量逻辑备份，保存在服务器上传目录的 backups/ 下，不包含上传的附件文件；不支持增量备份和时间点恢复。每天 02:00 自动备份（可在「系统配置」关闭）。" />
+                  title="整库一致性快照备份，写完自动校验，保存在上传目录的 backups/ 下，并复制一份到异地目录；不包含上传的附件文件。配合 MySQL binlog 可做时间点恢复，步骤见 docs/PITR.md。每天 02:00 自动备份（可在「系统配置」关闭）。" />
         <div class="bar"><el-button type="primary" :loading="busy" @click="backupNow">立即备份</el-button><el-button :icon="Refresh" @click="loadBackups">刷新</el-button></div>
         <el-table :data="backups" size="small" v-loading="loading">
           <el-table-column prop="fileName" label="文件" min-width="240" />
@@ -99,6 +106,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import http from '../../api/http'
 const tab = ref('server'), loading = ref(false), busy = ref(false)
+const slowSql = ref([])
 const s = ref({}), sec = ref({}), a = ref({ apis: [], slow: [] }), backups = ref([]), rules = ref([])
 const cfg = reactive({}), form = reactive({ ip_whitelist_enabled: '0', backup_auto: '1' }), keep = ref(7), slow = ref(1000)
 const rule = reactive({ cidr: '', remark: '' })
@@ -108,7 +116,9 @@ const pct = (v) => (v == null || v < 0 ? '-' : v + '%')
 function uptime(sec) { sec = Number(sec || 0); const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60); return `${d} 天 ${h} 小时 ${m} 分` }
 async function wrap(fn) { loading.value = true; try { await fn() } finally { loading.value = false } }
 const loadServer = () => wrap(async () => { s.value = await http.get('/system/ops/monitor/server'); sec.value = await http.get('/system/ops/security') })
-const loadApi = () => wrap(async () => { a.value = await http.get('/system/ops/monitor/api') })
+const loadApi = () => wrap(async () => { a.value = await http.get('/system/ops/monitor/api'); await loadSlowSql() })
+async function loadSlowSql() { try { slowSql.value = await http.get('/system/ops/monitor/slow-sql') } catch { slowSql.value = [] } }
+async function clearSlowSql() { await ElMessageBox.confirm('清空数据库慢查询记录？', '清空', { type: 'warning' }); await http.delete('/system/ops/monitor/slow-sql'); ElMessage.success('已清空'); loadSlowSql() }
 const loadBackups = () => wrap(async () => { backups.value = await http.get('/system/ops/backups') })
 const loadRules = () => wrap(async () => { rules.value = await http.get('/system/ops/whitelist'); await loadCfg(true) })
 async function loadCfg(quiet) {

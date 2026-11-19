@@ -37,5 +37,6 @@ Spring Boot 3 + Vue 3 + MySQL 8，「液态玻璃」风格，Docker 一键部署
 | v1.13-security | 安全加固：跨域默认只允许同源，需要时用环境变量 `CORS_ORIGINS` 指定；启动时检查 JWT_SECRET / ADMIN_PASSWORD / DB_PASSWORD / REDIS_PASSWORD 是否仍是出厂默认值，默认只告警，设 `SCM_STRICT=true` 则拒绝启动；新增 2FA 备用恢复码（8 个、一次性、只存哈希，个人信息维护页生成，登录验证码框可直接输入，管理员重置 2FA 时一并清除）；生产 compose 补上 Redis 服务 |
 | v1.14-reliability | 可靠性：整库备份改为一致性快照（所有表同一时间点），写完立即读回校验并记录 SHA-256，恢复前先校验；每份备份自动复制到异地目录（宿主机 `BACKUP_HOST_DIR`，默认 `./backup-offsite`，应指向另一块磁盘/网络盘）；MySQL 开启 binlog 保留 7 天，可配合整库备份做时间点恢复（步骤见 docs/PITR.md）；两步验证登录票据与失败计数迁入 Redis，后端重启不再让正在登录的人失效 |
 | v1.14.1-card-networks | 更正付款选择：由各大银行改为支付机构（Visa、Mastercard、银联 UnionPay、美国运通 American Express、其他方式/银行转账），面板、对账列表、后端校验同步修改，旧记录里的银行代码自动归为「其他方式」。官方 Logo 图片需自行放到 `frontend/src/assets/pay-orgs/`（文件名 visa / mastercard / unionpay / amex，见该目录 README），没放时显示首字母圆标；供应商档案里的银行字段不受影响 |
+| v1.15-gaps | 补功能缺口：质检报告除图片外支持上传 PDF / Word / Excel（单个 ≤10MB，非图片文件点击下载，下载接口加 nosniff）；运维页「接口监控」底部新增 MySQL 慢查询明细（MySQL 以表方式记录超过 1 秒的查询，可刷新/清空）；管理员命令提示框 `oobe\sysdata` 加载演示数据时同时生成 4 张演示订单（已结算全流程含付款、运输中、生产中、待接单） |
 
 > 说明：每个版本在交付时均未经过完整编译与浏览器实测（开发环境无法联网下载依赖），仅做了语法与引用的静态检查，部署时如遇构建报错请贴日志。

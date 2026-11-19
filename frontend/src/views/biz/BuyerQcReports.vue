@@ -9,5 +9,5 @@ const columns = [
   { prop: 'no', label: '报告号', width: 150 }, { prop: 'orderNo', label: '订单', width: 150 }, { prop: 'supplierName', label: '供应商', minWidth: 120 }, { prop: 'shipmentNo', label: '发货单', width: 150 },
   { prop: 'conclusion', label: '结论', width: 90, map: C }, { prop: 'remark', label: '说明', minWidth: 160 }, { prop: 'createdAt', label: '上传时间', width: 160, fmt: 'datetime' }
 ]
-const actions = [{ label: '报告图片', photos: { type: 'QC', editable: () => false } }]
+const actions = [{ label: '质检报告文件', photos: { type: 'QC', docs: true, editable: () => false } }]
 </script>

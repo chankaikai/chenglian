@@ -26,7 +26,7 @@ public class AttachmentService {
 
     private static final long MAX = 10L * 1024 * 1024;
     private static final Set<String> IMG_EXT = Set.of("png", "jpg", "jpeg", "webp");
-    private static final Set<String> DOC_EXT = Set.of("png", "jpg", "jpeg", "webp", "pdf");
+    private static final Set<String> DOC_EXT = Set.of("png", "jpg", "jpeg", "webp", "pdf", "doc", "docx", "xls", "xlsx");
     private static final String[] ALL = {"ADMIN", "BUYER", "SUPPLIER", "WH_ADMIN"};
 
     /** 业务类型 → 业务表、允许上传的角色、是否只收照片 */
@@ -93,7 +93,7 @@ public class AttachmentService {
         int dot = orig.lastIndexOf('.');
         String ext = dot < 0 ? "" : orig.substring(dot + 1).toLowerCase(Locale.ROOT);
         if (!(k.photoOnly() ? IMG_EXT : DOC_EXT).contains(ext)) {
-            throw new BizException(k.photoOnly() ? "照片仅支持 PNG、JPG、WEBP 格式" : "文件仅支持 PDF、PNG、JPG、WEBP 格式");
+            throw new BizException(k.photoOnly() ? "照片仅支持 PNG、JPG、WEBP 格式" : "文件仅支持 PDF、Word、Excel 及 PNG、JPG、WEBP 格式");
         }
         String stored = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {

@@ -107,6 +107,30 @@ public class OpsController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + "\"").contentLength(Files.size(p)).body(new FileSystemResource(p));
     }
 
+    /** MySQL 慢查询明细（需数据库开启慢日志并输出到表，compose 已默认开启）：最近 100 条，SQL 文本截断到 600 字。 */
+    @GetMapping("/monitor/slow-sql")
+    public Result<List<Map<String, Object>>> slowSql() {
+        try {
+            return Result.ok(jdbc.queryForList("SELECT start_time AS at, user_host AS host, TIME_TO_SEC(query_time) + MICROSECOND(query_time) / 1000000 AS seconds, "
+                    + "rows_examined AS rowsExamined, rows_sent AS rowsSent, LEFT(CONVERT(sql_text USING utf8mb4), 600) AS sqlText FROM mysql.slow_log ORDER BY start_time DESC LIMIT 100"));
+        } catch (Exception e) {
+            throw new BizException("读取不到慢查询日志：请确认 MySQL 已开启 slow_query_log 且 log_output=TABLE（" + e.getMessage() + "）");
+        }
+    }
+
+    @DeleteMapping("/monitor/slow-sql")
+    public Result<Void> clearSlowSql() {
+        try {
+            jdbc.execute("SET GLOBAL slow_query_log='OFF'");
+            jdbc.execute("TRUNCATE TABLE mysql.slow_log");
+        } catch (Exception e) {
+            throw new BizException("清空失败：" + e.getMessage());
+        } finally {
+            try { jdbc.execute("SET GLOBAL slow_query_log='ON'"); } catch (Exception ignored) { /* 没有权限就保持原状 */ }
+        }
+        return Result.ok();
+    }
+
     @DeleteMapping("/backups/{id}")
     public Result<Void> deleteBackup(@PathVariable long id) throws Exception {
         List<String> r = jdbc.queryForList("SELECT file_name FROM sys_backup WHERE id=?", String.class, id);

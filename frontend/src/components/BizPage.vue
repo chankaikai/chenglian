@@ -74,7 +74,7 @@
     </el-dialog>
 
     <el-dialog v-model="photoVisible" :title="photoCfg.title || '照片'" width="520px" append-to-body>
-      <PhotoWall v-if="photoVisible" :type="photoCfg.type" :biz-id="Number(photoRow.id)" :editable="photoCfg.editable ? photoCfg.editable(photoRow) : false" />
+      <PhotoWall v-if="photoVisible" :type="photoCfg.type" :biz-id="Number(photoRow.id)" :editable="photoCfg.editable ? photoCfg.editable(photoRow) : false" :docs="!!photoCfg.docs" />
     </el-dialog>
 
     <el-drawer v-model="docVisible" :title="docTitle" size="min(820px, 96vw)" append-to-body>

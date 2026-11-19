@@ -4,12 +4,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/** 演示业务数据：供应商、分类、商品 SPU/SKU、供货关系、仓库与库位。可重复执行，已存在的编码会跳过。 */
+/** 演示业务数据：供应商、分类、商品 SPU/SKU、供货关系、仓库与库位，以及演示订单（DemoTrade）。可重复执行，已存在的编码会跳过。 */
 @Component
 @RequiredArgsConstructor
 public class DemoData {
 
     private final JdbcTemplate jdbc;
+    private final DemoTrade trade;
 
     public String seed() {
         String now = "NOW()";
@@ -36,6 +37,7 @@ public class DemoData {
                 + "(SELECT 'A-01' c,'A 区 1 位' n UNION ALL SELECT 'A-02','A 区 2 位' UNION ALL SELECT 'B-01','B 区 1 位') l WHERE w.code IN ('WH01','WH02')");
         jdbc.update("UPDATE sys_user SET supplier_id=(SELECT id FROM bd_supplier WHERE code='SUP001') WHERE username='demo_supplier' AND supplier_id IS NULL");
         jdbc.update("UPDATE bd_warehouse SET manager_id=(SELECT id FROM sys_user WHERE username='demo_wh_admin' AND deleted=0) WHERE code='WH01' AND manager_id IS NULL");
-        return "已加载演示主数据：2 家供应商、2 个分类、2 个商品（3 个 SKU）、供货关系、2 个仓库及库位";
+        int orders = trade.seed();
+        return "已加载演示主数据：2 家供应商、2 个分类、2 个商品（3 个 SKU）、供货关系、2 个仓库及库位" + (orders > 0 ? "；演示订单 " + orders + " 张（已结算 / 运输中 / 生产中 / 待接单）" : "");
     }
 }
