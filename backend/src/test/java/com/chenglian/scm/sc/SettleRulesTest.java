@@ -11,7 +11,7 @@ class SettleRulesTest {
 
     @Test
     void acceptsCardNetworksAndOther() {
-        for (String c : new String[]{"visa", "mastercard", "unionpay", "amex", "other"}) assertTrue(SettleService.PAY_ORGS.contains(c), c);
+        for (String c : new String[]{"visa", "mastercard", "unionpay", "amex", "jcb", "discover", "diners", "maestro", "rupay", "mir", "elo", "troy", "other"}) assertTrue(SettleService.PAY_ORGS.contains(c), c);
     }
 
     @Test

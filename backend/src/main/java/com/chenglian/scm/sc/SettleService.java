@@ -124,7 +124,7 @@ public class SettleService {
     }
 
     /** 付款支付机构代码（库里仍存在 pay_bank 列），与前端 utils/payOrgs.js 保持一致 */
-    static final java.util.Set<String> PAY_ORGS = java.util.Set.of("visa", "mastercard", "unionpay", "amex", "other");
+    static final java.util.Set<String> PAY_ORGS = java.util.Set.of("visa", "mastercard", "unionpay", "amex", "jcb", "discover", "diners", "maestro", "rupay", "mir", "elo", "troy", "other");
 
     @Transactional
     public void settle(long id, Map<String, Object> body) {

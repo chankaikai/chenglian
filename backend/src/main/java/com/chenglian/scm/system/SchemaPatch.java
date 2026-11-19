@@ -66,7 +66,7 @@ public class SchemaPatch implements ApplicationRunner {
             } catch (Exception e) { log.warn("sc_payable 补列失败：{}", e.getMessage()); }
         }
         try {   // v1.8 曾按银行记录，现改为支付机构：旧的银行代码统一归为「其他方式」
-            jdbc.update("UPDATE sc_payable SET pay_bank='other' WHERE pay_bank IS NOT NULL AND pay_bank NOT IN ('visa','mastercard','unionpay','amex','other')");
+            jdbc.update("UPDATE sc_payable SET pay_bank='other' WHERE pay_bank IS NOT NULL AND pay_bank NOT IN ('visa','mastercard','unionpay','amex','jcb','discover','diners','maestro','rupay','mir','elo','troy','other')");
         } catch (Exception e) { log.warn("sc_payable 旧付款方式归并失败：{}", e.getMessage()); }
         for (String[] c : ROLE_COLS) {
             Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_role' AND COLUMN_NAME=?", Integer.class, c[0]);
