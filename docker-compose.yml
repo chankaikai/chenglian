@@ -46,7 +46,7 @@ services:
     volumes:
       - upload_data:/data/uploads
     ports:
-      - "${BACKEND_HOST_PORT:-8080}:8080"
+      - "18080:8080"
     # 用 bash 自带的 /dev/tcp 探测，不依赖镜像里是否有 curl
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /api/health HTTP/1.0\\r\\n\\r\\n\" >&3 && head -1 <&3 | grep -q 200'"]
