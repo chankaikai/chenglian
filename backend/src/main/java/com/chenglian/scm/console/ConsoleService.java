@@ -30,8 +30,7 @@ public class ConsoleService {
     private record Session(long adminId, String adminName, LocalDateTime expires) {}
 
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
-    private final Map<String, int[]> fails = new ConcurrentHashMap<>();
-    private final Map<String, LocalDateTime> locked = new ConcurrentHashMap<>();
+    private final com.chenglian.scm.cache.KvStore kv;
     private final SecureRandom rnd = new SecureRandom();
 
     private final JdbcTemplate db;
@@ -45,15 +44,14 @@ public class ConsoleService {
     private final Path uploadRoot;
 
     public ConsoleService(JdbcTemplate db, PasswordEncoder encoder, ServiceFlags flags, CloudService cloud, ChatService chat,
-                          DemoInitializer demo, ConsoleSeed seed, ConsoleExtras extras, @Value("${scm.upload-dir:/data/uploads}") String uploadDir) {
-        this.db = db; this.encoder = encoder; this.flags = flags; this.cloud = cloud; this.chat = chat; this.demo = demo; this.seed = seed; this.extras = extras;
+                          DemoInitializer demo, ConsoleSeed seed, ConsoleExtras extras, com.chenglian.scm.cache.KvStore kv, @Value("${scm.upload-dir:/data/uploads}") String uploadDir) {
+        this.db = db; this.encoder = encoder; this.flags = flags; this.cloud = cloud; this.chat = chat; this.demo = demo; this.seed = seed; this.extras = extras; this.kv = kv;
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
     // ------------------------------------------------------------------ 身份核验
     public Map<String, Object> verify(String name, String idCard, String empNo, String phone, String ip) {
-        LocalDateTime until = locked.get(ip);
-        if (until != null && until.isAfter(LocalDateTime.now())) throw new BizException(403, "验证失败次数过多，请 " + LOCK_MINUTES + " 分钟后再试");
+        if (kv.get("console:lock:" + ip) != null) throw new BizException(403, "验证失败次数过多，请 " + LOCK_MINUTES + " 分钟后再试");
         List<Map<String, Object>> rows = db.queryForList(
                 "SELECT u.id,u.username,u.real_name,u.id_card,u.emp_no,u.phone FROM sys_user u JOIN sys_user_role ur ON ur.user_id=u.id JOIN sys_role r ON r.id=ur.role_id "
                         + "WHERE r.code='ADMIN' AND u.status=1 AND u.deleted=0 AND (LOWER(u.username)=LOWER(?) OR u.real_name=?)", name == null ? "" : name.trim(), name == null ? "" : name.trim());
@@ -65,12 +63,12 @@ public class ConsoleService {
             if (ic.equalsIgnoreCase(idCard == null ? "" : idCard.trim()) && en.equals(empNo == null ? "" : empNo.trim()) && ph.equals(phone == null ? "" : phone.trim())) { hit = r; break; }
         }
         if (hit == null) {
-            int[] f = fails.computeIfAbsent(ip, k -> new int[1]);
-            if (++f[0] >= MAX_FAIL) { locked.put(ip, LocalDateTime.now().plusMinutes(LOCK_MINUTES)); f[0] = 0; throw new BizException(403, "验证失败次数过多，已锁定 " + LOCK_MINUTES + " 分钟"); }
+            long f = kv.incr("console:fail:" + ip, java.time.Duration.ofMinutes(LOCK_MINUTES));
+            if (f >= MAX_FAIL) { kv.set("console:lock:" + ip, "1", java.time.Duration.ofMinutes(LOCK_MINUTES)); kv.del("console:fail:" + ip); throw new BizException(403, "验证失败次数过多，已锁定 " + LOCK_MINUTES + " 分钟"); }
             if (incomplete && rows.size() == 1) throw new BizException(403, "该管理员账号尚未登记完整的身份证号/工号/手机号，无法使用命令提示框");
-            throw new BizException(403, "身份验证失败（还可尝试 " + (MAX_FAIL - f[0]) + " 次）");
+            throw new BizException(403, "身份验证失败（还可尝试 " + (MAX_FAIL - f) + " 次）");
         }
-        fails.remove(ip);
+        kv.del("console:fail:" + ip);
         sessions.values().removeIf(s -> s.expires().isBefore(LocalDateTime.now()));
         String token = UUID.randomUUID().toString().replace("-", "");
         long id = ((Number) hit.get("id")).longValue();

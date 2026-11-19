@@ -35,8 +35,7 @@ public class ProfileController {
     private final AuthService authService;
     private final ChatService chat;
     private final PasswordEncoder encoder;
-    private final java.util.concurrent.ConcurrentHashMap<Long, int[]> revealFails = new java.util.concurrent.ConcurrentHashMap<>();
-    private final java.util.concurrent.ConcurrentHashMap<Long, Long> revealLock = new java.util.concurrent.ConcurrentHashMap<>();
+    private final com.chenglian.scm.cache.KvStore kv;
 
     @GetMapping
     public Result<Map<String, Object>> me() {
@@ -139,8 +138,7 @@ public class ProfileController {
     @PostMapping("/reveal")
     public Result<Map<String, Object>> reveal(@RequestBody Map<String, String> b) {
         long id = CurrentUser.get().getUserId();
-        Long lock = revealLock.get(id);
-        if (lock != null && lock > System.currentTimeMillis()) throw new BizException("验证失败次数过多，请 10 分钟后再试");
+        if (kv.get("reveal:lock:" + id) != null) throw new BizException("验证失败次数过多，请 10 分钟后再试");
         Map<String, Object> u = jdbc.queryForMap("SELECT password, twofa_enabled, twofa_secret, id_card, phone FROM sys_user WHERE id=?", id);
         boolean ok = b.get("password") != null && encoder.matches(b.get("password"), (String) u.get("password"));
         boolean need2fa = ((Number) u.get("twofa_enabled")).intValue() == 1;
@@ -150,11 +148,10 @@ public class ProfileController {
             ok = TotpUtil.verify((String) u.get("twofa_secret"), code);
         }
         if (!ok) {
-            int[] f = revealFails.computeIfAbsent(id, k -> new int[1]);
-            if (++f[0] >= 5) { revealLock.put(id, System.currentTimeMillis() + 10 * 60_000L); f[0] = 0; }
+            if (kv.incr("reveal:fail:" + id, java.time.Duration.ofMinutes(10)) >= 5) { kv.set("reveal:lock:" + id, "1", java.time.Duration.ofMinutes(10)); kv.del("reveal:fail:" + id); }
             throw new BizException("密码或验证码不正确");
         }
-        revealFails.remove(id);
+        kv.del("reveal:fail:" + id);
         Map<String, Object> out = new LinkedHashMap<>(ext(id, true));
         out.put("idCard", u.get("id_card"));
         out.put("phone", u.get("phone"));
