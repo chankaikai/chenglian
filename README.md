@@ -13,7 +13,7 @@ Spring Boot 3 + Vue 3 + MySQL 8，「液态玻璃」风格，Docker 一键部署
 2. 浏览器访问 http://localhost ，账号 `admin`，初始密码 `admin123`，登录后请先修改密码。
 3. 构建报 `Temporary failure in name resolution` 时，在 Docker Desktop → Settings → Docker Engine 加入 `"dns": ["223.5.5.5", "8.8.8.8"]` 后重启再构建。
 
-端口：前端 80，后端 8080，MySQL 映射本机 13307（可用 `MYSQL_HOST_PORT` 修改）。
+端口：前端 80/443，后端 8080，MySQL 映射本机 13307。后端和 MySQL 的本机端口可用环境变量 `BACKEND_HOST_PORT`、`MYSQL_HOST_PORT` 修改（Windows 上 8080 常被系统保留，报 “forbidden by its access permissions” 时改用 `BACKEND_HOST_PORT=18080`）；浏览器访问走前端 80/443，后端本机端口只用于直接调试。
 
 ## 版本记录（每个版本一个分支，依次累加）
 
@@ -29,5 +29,6 @@ Spring Boot 3 + Vue 3 + MySQL 8，「液态玻璃」风格，Docker 一键部署
 | v1.7-demo-data | 数据中心增加发货单、库存（按批次）、验收单、对账单四个可导出的数据集（仅系统管理员） |
 | v1.8-pay-bank | 采购方付款结算时选择付款银行（带银行标识的选择面板）并可填流水号，记录到应付账单；对账列表显示收款账户（开户行+尾号）和付款信息；银行 Logo 放在 `frontend/src/assets/banks/`，没放时显示色块。系统只记录付款信息，不真实划转资金 |
 | v1.9-cleanup | 清理冗余：删除无人引用的 DocDetail、CrudController、StepBuilder、CrudPage.vue、serverTime.js 及几个未使用的常量/导入；业务列表里重复的物料名、数量单位格式化抽成 `utils/bizFmt.js`，不改变功能 |
+| v1.9.1-port-config | 后端本机端口可配置（`BACKEND_HOST_PORT`，默认 8080），解决 Windows 上 8080 被保留导致容器无法启动 |
 
 > 说明：每个版本在交付时均未经过完整编译与浏览器实测（开发环境无法联网下载依赖），仅做了语法与引用的静态检查，部署时如遇构建报错请贴日志。
