@@ -123,13 +123,13 @@ public class SettleService {
         biz.notifyUser((String) s.get("buyer"), true, "对账单有异议：" + s.get("no"), reason.strip(), "STATEMENT", id, (String) s.get("no"));
     }
 
-    /** 付款支付机构代码（库里仍存在 pay_bank 列），与前端 utils/payOrgs.js 保持一致 */
-    static final java.util.Set<String> PAY_ORGS = java.util.Set.of("visa", "mastercard", "unionpay", "amex", "jcb", "discover", "diners", "maestro", "rupay", "mir", "elo", "troy", "other");
+    /** 付款方式代码（库里仍存在 pay_bank 列），与前端 utils/payOrgs.js 保持一致 */
+    static final java.util.Set<String> PAY_ORGS = java.util.Set.of("visa", "mastercard", "unionpay", "amex", "jcb", "discover", "diners", "maestro", "rupay", "mir", "elo", "troy", "wechat", "alipay", "cloudpay", "paypal", "applepay", "googlepay", "samsungpay", "bank", "other");
 
     @Transactional
     public void settle(long id, Map<String, Object> body) {
         String bank = body == null ? null : Biz.str(body, "payBank");
-        if (bank == null || !PAY_ORGS.contains(bank)) throw new BizException("请选择支付机构");
+        if (bank == null || !PAY_ORGS.contains(bank)) throw new BizException("请选择付款方式");
         Map<String, Object> s = stmt(id, true);
         if (!"SUPPLIER_CONFIRMED".equals(s.get("status"))) throw new BizException("供应商确认后才能结算");
         biz.jdbc.update("UPDATE sc_statement SET status='SETTLED', settled_at=?, updated_by=?, updated_at=? WHERE id=?", Biz.now(), Biz.user(), Biz.now(), id);

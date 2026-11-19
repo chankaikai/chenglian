@@ -6,12 +6,12 @@ import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 结算规则：支付机构白名单（与前端 utils/payOrgs.js 一致）、验收结论、对账金额 */
+/** 结算规则：付款方式白名单（与前端 utils/payOrgs.js 一致）、验收结论、对账金额 */
 class SettleRulesTest {
 
     @Test
     void acceptsCardNetworksAndOther() {
-        for (String c : new String[]{"visa", "mastercard", "unionpay", "amex", "jcb", "discover", "diners", "maestro", "rupay", "mir", "elo", "troy", "other"}) assertTrue(SettleService.PAY_ORGS.contains(c), c);
+        for (String c : new String[]{"visa", "mastercard", "unionpay", "amex", "jcb", "discover", "diners", "maestro", "rupay", "mir", "elo", "troy", "wechat", "alipay", "cloudpay", "paypal", "applepay", "googlepay", "samsungpay", "bank", "other"}) assertTrue(SettleService.PAY_ORGS.contains(c), c);
     }
 
     @Test
