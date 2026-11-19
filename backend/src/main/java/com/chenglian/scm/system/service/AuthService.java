@@ -34,6 +34,7 @@ public class AuthService {
     /** 两步验证的临时票据放 Redis（5 分钟过期），后端重启或多实例都不影响正在登录的人 */
     private record Pending(Long userId, String secret, boolean setup, boolean canSkip) {}
     private final com.chenglian.scm.cache.KvStore kv;
+    private final com.chenglian.scm.security.RefreshTokens refreshTokens;
 
     private void putTicket(String ticket, Pending p) {
         kv.set("2fa:ticket:" + ticket, p.userId() + "|" + p.secret() + "|" + p.setup() + "|" + p.canSkip(), Duration.ofMinutes(TICKET_MINUTES));
@@ -187,9 +188,36 @@ public class AuthService {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("step", "OK");
         r.put("token", jwtUtil.generate(lu, sv == null ? 0 : sv));
+        // 免登录刷新令牌：高权限（需要 2FA 的）角色不发，每次过期都要重新验证
+        boolean strong = AccountRules.requires2fa(lu.getRoles()) || (u.getForce2fa() != null && u.getForce2fa() == 1);
+        if (!strong) r.put("refreshToken", refreshTokens.issue(u.getId(), sv == null ? 0 : sv));
         r.put("user", user);
         return r;
     }
+
+    /** 用刷新令牌换新的访问令牌：账号须仍可用、会话版本未变（没被踢下线/改过密码），维护期间只放行管理员。 */
+    public Map<String, Object> refresh(String token) {
+        com.chenglian.scm.security.RefreshTokens.Entry e = refreshTokens.verify(token);
+        if (e == null) throw new BizException(401, "免登录已失效，请重新登录");
+        SysUser u = userMapper.selectById(e.userId());
+        Integer gone = u == null ? 1 : jdbc.queryForObject("SELECT deleted FROM sys_user WHERE id=?", Integer.class, u.getId());
+        if (u == null || (gone != null && gone == 1) || u.getStatus() == null || u.getStatus() != 1
+                || u.getSessionVer() == null || u.getSessionVer() != e.sessionVer()) {
+            refreshTokens.revoke(token);
+            throw new BizException(401, "免登录已失效，请重新登录");
+        }
+        List<SysRole> roles = rolesOf(u.getId());
+        if (!flags.on(com.chenglian.scm.console.ServiceFlags.SERVICE_ALL) && roles.stream().noneMatch(r -> "ADMIN".equals(r.getCode()))) {
+            throw new BizException(403, "系统正在维护，暂时无法登录，请稍后再试");
+        }
+        LoginUser lu = new LoginUser(u.getId(), u.getUsername(), u.getRealName(), codesOf(roles));
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("token", jwtUtil.generate(lu, e.sessionVer()));
+        r.put("refreshToken", refreshTokens.rotate(token, e));
+        return r;
+    }
+
+    public void revokeRefresh(String token) { refreshTokens.revoke(token); }
 
     /** 换用户名后重新签发 token（会话版本不变） */
     public String reissue(Long userId) {

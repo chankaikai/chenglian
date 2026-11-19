@@ -96,6 +96,7 @@
           </el-form-item>
           <div v-if="error" class="err">{{ error }}</div>
           <el-checkbox v-model="remember">{{ t('记住账号') }}</el-checkbox>
+          <el-checkbox v-model="stay" :title="t('仅在自己的设备上勾选；管理员等高权限账号不适用')">{{ t('7 天内免登录') }}</el-checkbox>
           <el-button type="primary" size="large" class="btn" :loading="loading" @click="submit">{{ t('登 录') }}</el-button>
         </el-form>
 
@@ -197,6 +198,7 @@ const router = useRouter()
 const auth = useAuth()
 const form = reactive({ username: localStorage.getItem('remember_user') || '', password: '' })
 const remember = ref(!!localStorage.getItem('remember_user'))
+const stay = ref(localStorage.getItem('stay_login') === '1')
 const loading = ref(false)
 const error = ref('')
 const shake = ref(false)
@@ -251,6 +253,7 @@ async function submit() {
   error.value = ''
   if (!form.username) return fail('请填写个人ID / 工号 / 手机号 / 身份证号')
   if (!form.password) return fail('请填写密码')
+  localStorage.setItem('stay_login', stay.value ? '1' : '0')   // 须在登录成功前写入，auth.accept 据此决定是否保存刷新令牌
   loading.value = true
   try {
     const d = await auth.login(form.username.trim(), form.password)

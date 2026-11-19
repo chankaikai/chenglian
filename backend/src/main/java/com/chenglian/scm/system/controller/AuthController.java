@@ -59,6 +59,17 @@ public class AuthController {
         return Result.ok(authService.login(req.getUsername(), req.getPassword(), com.chenglian.scm.security.ClientIp.of(http)));
     }
 
+    @PostMapping("/auth/refresh")
+    public Result<Map<String, Object>> refresh(@RequestBody Map<String, String> b) {
+        return Result.ok(authService.refresh(b.get("refreshToken")));
+    }
+
+    @PostMapping("/auth/refresh/revoke")
+    public Result<Void> revokeRefresh(@RequestBody Map<String, String> b) {
+        authService.revokeRefresh(b.get("refreshToken"));
+        return Result.ok();
+    }
+
     @PostMapping("/auth/2fa/skip")
     public Result<Map<String, Object>> skip2fa(@RequestBody Map<String, String> b, HttpServletRequest req) {
         return Result.ok(authService.skip2fa(b.get("ticket"), com.chenglian.scm.security.ClientIp.of(req)));

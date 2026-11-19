@@ -26,6 +26,9 @@ export const useAuth = defineStore('auth', {
       return d
     },
     accept(d) {
+      // 勾选「7 天内免登录」时才保存刷新令牌（后端对需要 2FA 的高权限角色不发放）
+      if (d.refreshToken && localStorage.getItem('stay_login') === '1') localStorage.setItem('refresh_token', d.refreshToken)
+      else localStorage.removeItem('refresh_token')
       this.token = d.token
       this.user = d.user
       localStorage.setItem('token', d.token)
@@ -40,10 +43,13 @@ export const useAuth = defineStore('auth', {
       }
     },
     logout() {
+      const rt = localStorage.getItem('refresh_token')
+      if (rt) http.post('/auth/refresh/revoke', { refreshToken: rt }, { silent: true }).catch(() => {})
       this.token = ''
       this.user = null
       localStorage.removeItem('token')
       localStorage.removeItem('user')
+      localStorage.removeItem('refresh_token')
     },
     canSee(mod) { return canSee(this.user, mod) },
     canItem(path, hasWork) { return canItem(this.user, path, hasWork) },

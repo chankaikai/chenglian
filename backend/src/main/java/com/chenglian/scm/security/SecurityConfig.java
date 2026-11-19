@@ -42,7 +42,7 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/api/auth/login", "/api/auth/2fa/verify", "/api/auth/2fa/skip", "/api/auth/demo-accounts", "/api/auth/brand", "/api/health", "/api/console/**", "/api/auth/left/**").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/2fa/verify", "/api/auth/2fa/skip", "/api/auth/refresh", "/api/auth/refresh/revoke", "/api/auth/demo-accounts", "/api/auth/brand", "/api/health", "/api/console/**", "/api/auth/left/**").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req, resp, ex) -> {
