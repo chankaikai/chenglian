@@ -15,7 +15,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.UUID;
@@ -32,8 +31,25 @@ public class AuthService {
     private static final int TICKET_MINUTES = 5;
     private static final int TICKET_MAX_FAIL = 5;
 
-    private record Pending(Long userId, String secret, boolean setup, boolean canSkip, LocalDateTime expires, int[] fails) {}
-    private final ConcurrentHashMap<String, Pending> tickets = new ConcurrentHashMap<>();
+    /** 两步验证的临时票据放 Redis（5 分钟过期），后端重启或多实例都不影响正在登录的人 */
+    private record Pending(Long userId, String secret, boolean setup, boolean canSkip) {}
+    private final com.chenglian.scm.cache.KvStore kv;
+
+    private void putTicket(String ticket, Pending p) {
+        kv.set("2fa:ticket:" + ticket, p.userId() + "|" + p.secret() + "|" + p.setup() + "|" + p.canSkip(), Duration.ofMinutes(TICKET_MINUTES));
+    }
+
+    private Pending ticket(String ticket) {
+        String v = ticket == null || ticket.isBlank() ? null : kv.get("2fa:ticket:" + ticket);
+        if (v == null) throw new BizException(401, "验证已超时，请重新输入密码登录");
+        String[] a = v.split("\\|");
+        return new Pending(Long.valueOf(a[0]), a[1], Boolean.parseBoolean(a[2]), Boolean.parseBoolean(a[3]));
+    }
+
+    private void dropTicket(String ticket) {
+        kv.del("2fa:ticket:" + ticket);
+        kv.del("2fa:fail:" + ticket);
+    }
 
     private final SysUserMapper userMapper;
     private final SysUserRoleMapper userRoleMapper;
@@ -105,11 +121,10 @@ public class AuthService {
         boolean demo = u.getDemoFlag() != null && u.getDemoFlag() == 1;
         boolean forced = u.getForce2fa() != null && u.getForce2fa() == 1;
         if (!demo && (forced || AccountRules.requires2fa(codesOf(roles)))) {
-            tickets.values().removeIf(p -> p.expires().isBefore(LocalDateTime.now()));
             boolean enabled = u.getTwofaEnabled() != null && u.getTwofaEnabled() == 1 && u.getTwofaSecret() != null;
             String secret = enabled ? u.getTwofaSecret() : TotpUtil.newSecret();
             String ticket = UUID.randomUUID().toString().replace("-", "");
-            tickets.put(ticket, new Pending(u.getId(), secret, !enabled, !enabled && !forced, LocalDateTime.now().plusMinutes(TICKET_MINUTES), new int[1]));
+            putTicket(ticket, new Pending(u.getId(), secret, !enabled, !enabled && !forced));
             Map<String, Object> r = new LinkedHashMap<>();
             r.put("step", enabled ? "2FA" : "2FA_SETUP");
             r.put("ticket", ticket);
@@ -125,20 +140,16 @@ public class AuthService {
     }
 
     public Map<String, Object> verify2fa(String ticket, String code, String ip) {
-        Pending p = ticket == null ? null : tickets.get(ticket);
-        if (p == null || p.expires().isBefore(LocalDateTime.now())) {
-            tickets.remove(ticket == null ? "" : ticket);
-            throw new BizException(401, "验证已超时，请重新输入密码登录");
-        }
+        Pending p = ticket(ticket);
         boolean viaRecovery = !p.setup() && recovery.consume(p.userId(), code);
         if (!viaRecovery && !TotpUtil.verify(p.secret(), code == null ? "" : code.trim())) {
-            if (++p.fails()[0] >= TICKET_MAX_FAIL) {
-                tickets.remove(ticket);
+            if (kv.incr("2fa:fail:" + ticket, Duration.ofMinutes(TICKET_MINUTES)) >= TICKET_MAX_FAIL) {
+                dropTicket(ticket);
                 throw new BizException(401, "验证码错误次数过多，请重新输入密码登录");
             }
             throw new BizException(401, "验证码不正确，请查看验证器中的最新 6 位数字（也可输入一个备用恢复码）");
         }
-        tickets.remove(ticket);
+        dropTicket(ticket);
         SysUser u = userMapper.selectById(p.userId());
         if (p.setup()) {
             jdbc.update("UPDATE sys_user SET twofa_secret=?, twofa_enabled=1 WHERE id=?", p.secret(), u.getId());
@@ -148,13 +159,9 @@ public class AuthService {
 
     /** 跳过 2FA 绑定：仅限「角色要求但尚未绑定、且管理员没有单独强制」的账号；已绑定的账号必须验证 */
     public Map<String, Object> skip2fa(String ticket, String ip) {
-        Pending p = ticket == null ? null : tickets.get(ticket);
-        if (p == null || p.expires().isBefore(LocalDateTime.now())) {
-            tickets.remove(ticket == null ? "" : ticket);
-            throw new BizException(401, "验证已超时，请重新输入密码登录");
-        }
+        Pending p = ticket(ticket);
         if (!p.setup() || !p.canSkip()) throw new BizException(403, "该账号必须完成两步验证");
-        tickets.remove(ticket);
+        dropTicket(ticket);
         SysUser u = userMapper.selectById(p.userId());
         return finish(u, rolesOf(u.getId()), ip);
     }

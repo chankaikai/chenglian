@@ -45,6 +45,74 @@ public class BackupService {
     @Value("${scm.upload-dir:/data/uploads}")
     private String uploadDir;
 
+    /** 异地（另一块磁盘/宿主机目录）副本目录，留空则不复制 */
+    @Value("${scm.backup.extra-dir:}")
+    private String extraDir;
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(BackupService.class);
+
+    private static String sha256(Path p) throws IOException {
+        try (java.io.InputStream in = Files.newInputStream(p)) {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[65536];
+            for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
+            return java.util.HexFormat.of().formatHex(md.digest());
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 校验备份文件没有损坏/被改动：与生成时记下的 SHA-256 比对；老备份没有校验文件时只检查 gzip 是否完整。 */
+    public void verify(Path p) throws IOException {
+        Path sum = p.resolveSibling(p.getFileName() + ".sha256");
+        if (Files.isRegularFile(sum)) {
+            if (!Files.readString(sum).trim().equals(sha256(p))) throw new BizException("备份文件校验失败（内容与生成时不一致），已拒绝使用");
+        }
+        try (java.io.InputStream in = new GZIPInputStream(Files.newInputStream(p))) {
+            in.transferTo(java.io.OutputStream.nullOutputStream());
+        } catch (IOException e) {
+            throw new BizException("备份文件已损坏，无法解压：" + e.getMessage());
+        }
+    }
+
+    private Path extra() {
+        if (extraDir == null || extraDir.isBlank()) return null;
+        try {
+            Path d = Paths.get(extraDir).toAbsolutePath().normalize();
+            Files.createDirectories(d);
+            return d;
+        } catch (IOException e) {
+            log.warn("异地备份目录不可用：{}", e.getMessage());
+            return null;
+        }
+    }
+
+    private void copyOffsite(Path p) {
+        Path d = extra();
+        if (d == null) return;
+        try {
+            for (String n : List.of(p.getFileName().toString(), p.getFileName() + ".sha256")) {
+                Files.copy(p.resolveSibling(n), d.resolve(n), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            log.warn("备份复制到异地目录失败：{}", e.getMessage());
+        }
+    }
+
+    public void deleteBackupFiles(String name) {
+        try {
+            Files.deleteIfExists(dir().resolve(name));
+            Files.deleteIfExists(dir().resolve(name + ".sha256"));
+            Path d = extra();
+            if (d != null) {
+                Files.deleteIfExists(d.resolve(name));
+                Files.deleteIfExists(d.resolve(name + ".sha256"));
+            }
+        } catch (IOException ignored) {
+            // 文件删不掉也要清掉记录，避免列表里留着打不开的备份
+        }
+    }
+
     public Path dir() throws IOException {
         Path d = Paths.get(uploadDir).toAbsolutePath().normalize().resolve("backups");
         Files.createDirectories(d);
@@ -66,15 +134,11 @@ public class BackupService {
             int keep = Math.max(1, config.num("backup_keep", 7));
             List<Map<String, Object>> old = jdbc.queryForList("SELECT id, file_name FROM sys_backup WHERE kind='AUTO' ORDER BY id DESC LIMIT 1000 OFFSET " + keep);
             for (Map<String, Object> o : old) {
-                try {
-                    Files.deleteIfExists(dir().resolve((String) o.get("file_name")));
-                } catch (IOException ignored) {
-                    // 文件删不掉也要清掉记录，避免列表里留着打不开的备份
-                }
+                deleteBackupFiles((String) o.get("file_name"));
                 jdbc.update("DELETE FROM sys_backup WHERE id=?", o.get("id"));
             }
         } catch (Exception e) {
-            org.slf4j.LoggerFactory.getLogger(BackupService.class).error("自动备份失败", e);
+            log.error("自动备份失败", e);
         }
     }
 
@@ -96,6 +160,10 @@ public class BackupService {
             List<String> names = jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE' ORDER BY table_name", String.class);
             try (Connection c = jdbc.getDataSource().getConnection();
                  Writer w = new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(p)), StandardCharsets.UTF_8))) {
+                // 一致性快照：所有表在同一个时间点读取，备份期间业务照常写入也不会前后不一
+                c.setAutoCommit(false);
+                c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+                try (Statement st0 = c.createStatement()) { st0.execute("START TRANSACTION WITH CONSISTENT SNAPSHOT"); }
                 for (String t : names) {
                     if (SKIP.contains(t)) continue;
                     try (Statement st = c.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
@@ -117,10 +185,14 @@ public class BackupService {
                     }
                     tables++;
                 }
+                c.rollback();   // 只读快照，直接结束事务
             } catch (Exception e) {
                 Files.deleteIfExists(p);
                 throw e;
             }
+            verify(p);   // 写完立刻读回校验，坏备份不入库
+            Files.writeString(p.resolveSibling(name + ".sha256"), sha256(p));
+            copyOffsite(p);
             long size = Files.size(p);
             jdbc.update("INSERT INTO sys_backup (file_name,kind,size_bytes,table_count,row_count,created_by,created_at) VALUES (?,?,?,?,?,?,NOW())", name, kind, size, tables, rows, user);
             Map<String, Object> out = new LinkedHashMap<>();
@@ -135,6 +207,7 @@ public class BackupService {
     /** 恢复：先自动做一份「恢复前备份」，再在一个事务里清空并导入备份里有的表；任何一步失败整体回滚 */
     public Map<String, Object> restore(String fileName, String user) throws Exception {
         Path p = file(fileName);
+        verify(p);   // 恢复前先确认备份完好，避免用坏文件覆盖现有数据
         Map<String, Object> pre = backup("PRE_RESTORE", user);
         synchronized (lock) {
             Set<String> existing = new HashSet<>(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'", String.class));

@@ -111,7 +111,7 @@ public class OpsController {
     public Result<Void> deleteBackup(@PathVariable long id) throws Exception {
         List<String> r = jdbc.queryForList("SELECT file_name FROM sys_backup WHERE id=?", String.class, id);
         if (r.isEmpty()) throw new BizException("备份不存在");
-        Files.deleteIfExists(backups.dir().resolve(r.get(0)));
+        backups.deleteBackupFiles(r.get(0));
         jdbc.update("DELETE FROM sys_backup WHERE id=?", id);
         return Result.ok();
     }

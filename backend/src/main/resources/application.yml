@@ -74,6 +74,8 @@ scm:
   cloud:
     default-quota-gb: ${CLOUD_QUOTA_GB:20}
   upload-dir: ${UPLOAD_DIR:/data/uploads}
+  backup:
+    extra-dir: ${BACKUP_EXTRA_DIR:}
   cors-origins: ${CORS_ORIGINS:}
   strict: ${SCM_STRICT:false}
   jwt:
