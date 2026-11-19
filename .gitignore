@@ -6,3 +6,4 @@ target/
 *.log
 .env
 backup-offsite/
+data/

@@ -1,7 +1,10 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // 本地开发时后端地址可在 frontend/.env.development 里用 VITE_API_TARGET 修改
+  const api = loadEnv(mode, process.cwd(), '').VITE_API_TARGET || 'http://localhost:8080'
+  return {
   plugins: [vue()],
   build: {
     chunkSizeWarningLimit: 1500,
@@ -23,7 +26,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: 'http://localhost:8080', changeOrigin: true }
+      '/api': { target: api, changeOrigin: true }
     }
+  }
   }
 })

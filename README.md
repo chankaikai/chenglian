@@ -15,6 +15,18 @@ Spring Boot 3 + Vue 3 + MySQL 8，「液态玻璃」风格，Docker 一键部署
 
 端口：前端 80/443，后端本机端口 18080（容器内仍是 8080，避开 Windows 对 8080 的保留），MySQL 映射本机 13307（可用 `MYSQL_HOST_PORT` 修改）。浏览器访问走前端 80/443，后端本机端口只用于直接调试。
 
+## 本地开发（IDEA 运行后端）
+
+MySQL 和 Redis 仍用 Docker，后端在 IDEA 里运行，前端用 `npm run dev`：
+
+1. 起数据库和 Redis（端口映射到本机 3306 / 6379，与后端默认配置一致）：
+   `docker compose -f docker-compose.dev.yml -p scm-dev up -d`
+   本机 3306 或 6379 已被占用时，加环境变量换端口，例如 `MYSQL_DEV_PORT=13306 REDIS_DEV_PORT=16379`，并在 IDEA 运行配置里同步设置 `DB_PORT`、`REDIS_PORT`。
+2. IDEA 用 JDK 17 打开 `backend/pom.xml`，安装并启用 Lombok（Settings → Build → Compiler → Annotation Processors → Enable annotation processing）。
+3. 运行共享配置 `ScmApplication`（仓库 `.run/` 目录，IDEA 会自动识别；没有的话手动新建 Spring Boot 配置，主类 `com.chenglian.scm.ScmApplication`）。它已设置 `SERVER_PORT=18080`（避开 Windows 对 8080 的保留）和 `UPLOAD_DIR=项目目录/data/uploads`。数据库密码、Redis 密码用默认值时无需设置，改过则加 `DB_PASSWORD`、`REDIS_PASSWORD`。
+4. 前端：`cd frontend && npm install && npm run dev`，访问 http://localhost:5173 。开发时前端把 `/api` 代理到 `frontend/.env.development` 里的 `VITE_API_TARGET`（默认 `http://localhost:18080`）。
+5. 本地开发的数据在 Docker 数据卷 `dev_mysql_data`、`dev_redis_data`，与完整部署的数据互不干扰。运维页的备份目录、异地副本、慢查询等依赖容器环境的功能在本地运行时可能显示不全，不影响业务功能。
+
 ## 版本记录（每个版本一个分支，依次累加）
 
 | 分支 | 内容 |
@@ -43,5 +55,6 @@ Spring Boot 3 + Vue 3 + MySQL 8，「液态玻璃」风格，Docker 一键部署
 | v1.17.1-more-card-orgs | 支付机构扩充到 12 家：Visa、Mastercard、银联、美国运通、JCB、Discover、大来卡、Maestro、RuPay、Mir、Elo、Troy，另有「其他方式 / 银行转账」；Logo 文件名与代码见 `frontend/src/assets/pay-orgs/README.md` |
 | v1.17.2-wallets | 付款方式补全并分组展示：卡组织 12 家；电子钱包/第三方支付 7 家（微信支付、支付宝、云闪付、PayPal、Apple Pay、Google Pay、Samsung Pay）；其他（银行转账/电汇、其他方式）。对账页列名改为「付款方式」；Logo 文件名见 `frontend/src/assets/pay-orgs/README.md` |
 | v1.17.3-backup-cleanup | 自查修正：备份写完后校验不通过时，删除磁盘上的坏文件及校验文件，不留残留 |
+| v1.17.4-dev-compose | 本地开发支持：新增 `docker-compose.dev.yml`（只起 MySQL 与 Redis，映射本机 3306/6379，容器与数据卷独立），IDEA 共享运行配置 `.run/ScmApplication.run.xml`（端口 18080、上传目录在项目 data/ 下），前端开发代理地址可用 `VITE_API_TARGET` 配置；README 增加「本地开发」步骤 |
 
 > 说明：每个版本在交付时均未经过完整编译与浏览器实测（开发环境无法联网下载依赖），仅做了语法与引用的静态检查，部署时如遇构建报错请贴日志。
