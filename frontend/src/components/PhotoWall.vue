@@ -35,8 +35,10 @@ async function load() {
   for (const a of list) {
     try {
       const r = await fetch(`/api/files/${a.id}/download`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })
-      if (r.ok) const isImg = IMG_RE.test(a.fileName || '')
-      out.push({ id: a.id, isImg, url: isImg ? URL.createObjectURL(await r.blob()) : '', att: a })
+      if (r.ok) {
+        const isImg = IMG_RE.test(a.fileName || '')
+        out.push({ id: a.id, isImg, url: isImg ? URL.createObjectURL(await r.blob()) : '', att: a })
+      }
     } catch { /* 单张失败不影响其它 */ }
   }
   items.value = out

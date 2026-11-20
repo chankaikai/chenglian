@@ -56,5 +56,6 @@ MySQL 和 Redis 仍用 Docker，后端在 IDEA 里运行，前端用 `npm run de
 | v1.17.2-wallets | 付款方式补全并分组展示：卡组织 12 家；电子钱包/第三方支付 7 家（微信支付、支付宝、云闪付、PayPal、Apple Pay、Google Pay、Samsung Pay）；其他（银行转账/电汇、其他方式）。对账页列名改为「付款方式」；Logo 文件名见 `frontend/src/assets/pay-orgs/README.md` |
 | v1.17.3-backup-cleanup | 自查修正：备份写完后校验不通过时，删除磁盘上的坏文件及校验文件，不留残留 |
 | v1.17.4-dev-compose | 本地开发支持：新增 `docker-compose.dev.yml`（只起 MySQL 与 Redis，映射本机 3306/6379，容器与数据卷独立），IDEA 共享运行配置 `.run/ScmApplication.run.xml`（端口 18080、上传目录在项目 data/ 下），前端开发代理地址可用 `VITE_API_TARGET` 配置；README 增加「本地开发」步骤 |
+| v1.17.5-fix-photowall | 修复 v1.15 起 PhotoWall.vue 的语法错误（`if` 后漏了花括号）导致前端构建失败；并用 node 对全部前端脚本做语法检查、对近期改动的模板做标签配对检查 |
 
 > 说明：每个版本在交付时均未经过完整编译与浏览器实测（开发环境无法联网下载依赖），仅做了语法与引用的静态检查，部署时如遇构建报错请贴日志。
