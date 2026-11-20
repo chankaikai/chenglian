@@ -27,7 +27,7 @@ const actions = [
   { label: '生成物流单', show: (r) => r.status === 'REVIEWED', url: (r) => `/sc/wms/shipments/${r.id}/dispatch`,
     form: { title: '物流调度', tip: '填写承运商和车辆，生成物流单并发运，采购方会收到发运通知。', okText: '生成并发运', initial: (r) => ({ carrier: r.carrierName }), fields: [
       { prop: 'carrier', label: '承运商', required: true }, { prop: 'vehicleNo', label: '车牌号' }, { prop: 'driver', label: '司机' }, { prop: 'driverPhone', label: '司机电话' },
-      { prop: 'planArriveDate', label: '预计到达', type: 'date' }, { prop: 'location', label: '发车地点' }] } },
+      { prop: 'planArriveDate', label: '预计到达', type: 'date', future: true }, { prop: 'location', label: '发车地点' }] } },
   { label: '在途节点', show: (r) => r.status === 'IN_TRANSIT', url: (r) => `/sc/wms/shipments/${r.id}/track`,
     form: { title: '添加在途节点', okText: '保存', initial: () => ({ nodeType: 'TRANSIT' }), fields: [
       { prop: 'nodeType', label: '节点类型', type: 'select', options: [{ value: 'TRANSIT', label: '中转' }, { value: 'DELAY', label: '延迟' }], required: true }, { prop: 'location', label: '当前位置' },

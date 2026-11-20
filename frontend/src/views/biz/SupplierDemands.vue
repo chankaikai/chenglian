@@ -18,6 +18,6 @@ const actions = [{
   label: '报价', show: (r) => ['PENDING_RESPONSE', 'QUOTED'].includes(r.status) && r.myStatus !== 'SELECTED', url: (r) => `/sc/supplier/demands/${r.id}/quote`,
   form: { title: '报价反馈', okText: '提交报价', initial: (r) => ({ qty: r.qty }), fields: [
     { prop: 'price', label: '报价单价（元）', type: 'number', precision: 4, required: true }, { prop: 'qty', label: '可供数量', type: 'number', required: true },
-    { prop: 'earliestDate', label: '最早交期', type: 'date', required: true }, { prop: 'remark', label: '备注', type: 'textarea' }] }
+    { prop: 'earliestDate', label: '最早交期', type: 'date', future: true, required: true }, { prop: 'remark', label: '备注', type: 'textarea' }] }
 }]
 </script>

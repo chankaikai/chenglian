@@ -56,16 +56,15 @@ public class SupplierController {
         if (!"ACTIVE".equals(sup.get("coop_status"))) throw new BizException("当前合作状态不是「合作中」，不能报价");
         if (!List.of("PENDING_RESPONSE", "QUOTED").contains(d.get("status"))) throw new BizException("该需求已不在报价阶段");
         BigDecimal price = Biz.dec(body, "price", "报价单价"), qty = Biz.dec(body, "qty", "可供数量");
-        java.sql.Date earliest = Biz.date(body, "earliestDate", "最早交期");
-        if (earliest.toLocalDate().isBefore(LocalDate.now())) throw new BizException("最早交期不能早于今天");
+        java.sql.Date earliest = Biz.dateAhead(body, "earliestDate", "最早交期");
         List<Map<String, Object>> old = biz.jdbc.queryForList("SELECT id, status FROM sc_quote WHERE demand_id=? AND supplier_id=?", id, sid);
         if (old.isEmpty()) {
             biz.insert("INSERT INTO sc_quote (demand_id,supplier_id,price,qty,earliest_date,remark,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-                    id, sid, price, qty, earliest, Biz.str(body, "remark"), "SUBMITTED", Biz.user(), Biz.now());
+                    id, sid, price, qty, earliest, Biz.text(body, "remark", "备注", 300), "SUBMITTED", Biz.user(), Biz.now());
         } else {
             if ("SELECTED".equals(old.get(0).get("status"))) throw new BizException("报价已被采购方选定，不能再修改");
             biz.jdbc.update("UPDATE sc_quote SET price=?, qty=?, earliest_date=?, remark=?, status='SUBMITTED', updated_by=?, updated_at=?, deleted=0 WHERE id=?",
-                    price, qty, earliest, Biz.str(body, "remark"), Biz.user(), Biz.now(), old.get(0).get("id"));
+                    price, qty, earliest, Biz.text(body, "remark", "备注", 300), Biz.user(), Biz.now(), old.get(0).get("id"));
         }
         biz.jdbc.update("UPDATE sc_demand SET status='QUOTED', updated_at=? WHERE id=? AND status='PENDING_RESPONSE'", Biz.now(), id);
         biz.notifyUser((String) d.get("buyer"), false, "收到供应商报价：" + d.get("no"), "单价 " + price + " 元，可供 " + qty.stripTrailingZeros().toPlainString() + "，最早交期 " + earliest, "DEMAND", id, (String) d.get("no"));
@@ -125,7 +124,7 @@ public class SupplierController {
 
     @PostMapping("/orders/{id}/reject")
     public Result<Void> reject(@PathVariable long id, @RequestBody Map<String, Object> body) {
-        orders.reject(id, Biz.str(body, "reason"));
+        orders.reject(id, Biz.text(body, "reason", "原因", 300));
         return Result.ok();
     }
 

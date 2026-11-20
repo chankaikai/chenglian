@@ -146,7 +146,7 @@ public class SettleController {
 
     @PostMapping("/supplier/returns/{id}/done")
     public Result<Void> doneReturn(@PathVariable long id, @RequestBody(required = false) Map<String, Object> body) {
-        returns.done(id, body == null ? null : Biz.str(body, "note"));
+        returns.done(id, body == null ? null : Biz.text(body, "note", "说明", 300));
         return Result.ok();
     }
 
@@ -201,7 +201,7 @@ public class SettleController {
 
     @PostMapping("/supplier/statements/{id}/dispute")
     public Result<Void> dispute(@PathVariable long id, @RequestBody Map<String, Object> body) {
-        settle.supplierDispute(id, Biz.str(body, "reason"));
+        settle.supplierDispute(id, Biz.text(body, "reason", "原因", 300));
         return Result.ok();
     }
 
@@ -227,7 +227,7 @@ public class SettleController {
         if (shipId != null) biz.one("SELECT id FROM sc_shipment WHERE id=? AND order_id=? AND deleted=0", "发货单不属于该订单", shipId, orderId);
         String no = docNos.next("QC");
         long id = biz.insert("INSERT INTO sc_qc_report (no,order_id,shipment_id,supplier_id,buyer,conclusion,remark,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-                no, orderId, shipId, o.get("supplier_id"), o.get("buyer"), concl, Biz.str(body, "remark"), Biz.user(), Biz.now());
+                no, orderId, shipId, o.get("supplier_id"), o.get("buyer"), concl, Biz.text(body, "remark", "备注", 300), Biz.user(), Biz.now());
         biz.notifyUser((String) o.get("buyer"), false, "供应商上传了质检报告：" + no, "订单 " + o.get("no") + "，结论：" + ("PASS".equals(concl) ? "合格" : "不合格"), "ORDER", orderId, (String) o.get("no"));
         return Result.ok(idNo(id, no));
     }

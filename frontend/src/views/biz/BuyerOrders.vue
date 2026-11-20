@@ -15,7 +15,7 @@ const toolbar = [{
   label: '创建订单', url: '/sc/buyer/orders', okMsg: '订单已创建',
   form: { title: '创建采购订单', tip: '只能选已经选定报价的需求。数量、交期、地址不填时，按需求和报价自动带出。', okText: '创建', initial: () => ({}), fields: [
     { prop: 'demandId', label: '需求', type: 'select', optionsUrl: '/sc/buyer/orderable-demands', required: true, full: true },
-    { prop: 'qty', label: '订购数量', type: 'number', hint: '不填则取需求数量与可供数量中较小的' }, { prop: 'deliveryDate', label: '交期', type: 'date' },
+    { prop: 'qty', label: '订购数量', type: 'number', hint: '不填则取需求数量与可供数量中较小的' }, { prop: 'deliveryDate', label: '交期', type: 'date', future: true },
     { prop: 'address', label: '收货地址', full: true, placeholder: '不填则使用收货仓库地址' }, { prop: 'remark', label: '备注', type: 'textarea' }] }
 }]
 const actions = [
@@ -23,6 +23,6 @@ const actions = [
     form: { title: '取消订单', tip: '取消后需求会回到「已有报价」，可以重新选定其他报价。', fields: [{ prop: 'reason', label: '取消原因', type: 'textarea', full: true }], okText: '确认取消' } },
   { label: '重新提交', show: (r) => r.status === 'APPROVAL_REJECTED', confirm: (r) => `订单 ${r.no} 审批被驳回（${r.reason || ''}），确定重新提交审批吗？`, url: (r) => `/sc/buyer/orders/${r.id}/resubmit` },
   { label: '重新排期', show: (r) => ['CONFIRMED', 'IN_PRODUCTION', 'PARTIAL_SHIPPED'].includes(r.status), url: (r) => `/sc/buyer/orders/${r.id}/reschedule`,
-    form: { title: '重新排期', tip: '与供应商协商后调整交期，供应商会收到通知。', fields: [{ prop: 'deliveryDate', label: '新交期', type: 'date', required: true }], initial: (r) => ({ deliveryDate: r.deliveryDate }) } }
+    form: { title: '重新排期', tip: '与供应商协商后调整交期，供应商会收到通知。', fields: [{ prop: 'deliveryDate', label: '新交期', type: 'date', future: true, required: true }], initial: (r) => ({ deliveryDate: r.deliveryDate }) } }
 ]
 </script>

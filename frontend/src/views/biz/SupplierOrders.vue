@@ -18,7 +18,7 @@ const actions = [
     form: { title: '拒绝接单', tip: '拒单后采购方会收到通知并改选其他供应商。', okText: '确认拒单', fields: [{ prop: 'reason', label: '拒单原因', type: 'textarea', required: true, full: true }] } },
   { label: '生产反馈', show: (r) => ['CONFIRMED', 'IN_PRODUCTION'].includes(r.status), url: (r) => `/sc/supplier/orders/${r.id}/feedback`,
     form: { title: '生产反馈', okText: '提交', initial: (r) => ({ expectFinish: r.deliveryDate }), fields: [
-      { prop: 'stage', label: '当前阶段', type: 'select', options: STAGES, required: true }, { prop: 'expectFinish', label: '预计完成时间', type: 'date' },
+      { prop: 'stage', label: '当前阶段', type: 'select', options: STAGES, required: true }, { prop: 'expectFinish', label: '预计完成时间', type: 'date', future: true },
       { prop: 'exceptionNote', label: '异常说明', type: 'textarea', full: true, hint: '有异常（缺料、设备故障等）时填写，采购方会收到通知' }] } }
 ]
 </script>

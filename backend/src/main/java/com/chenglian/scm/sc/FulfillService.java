@@ -42,10 +42,12 @@ public class FulfillService {
         String trackingNo = Biz.str(body, "trackingNo");
         if (trackingNo == null && !List.of("SELF", "OTHER").contains(method)) throw new BizException("请填写物流单号");
         java.sql.Date shipDate = Biz.str(body, "shipDate") == null ? java.sql.Date.valueOf(LocalDate.now()) : Biz.date(body, "shipDate", "发货日期");
+        if (shipDate.toLocalDate().isAfter(LocalDate.now().plusDays(7))) throw new BizException("发货日期不能晚于今天 7 天以后");
+        if (shipDate.toLocalDate().isBefore(LocalDate.now().minusDays(60))) throw new BizException("发货日期早于 60 天前，请检查是否填错");
         boolean review = biz.needApproval("SHIP", null);
         String no = docNos.next("SH");
         long id = biz.insert("INSERT INTO sc_shipment (no,order_id,supplier_id,buyer,warehouse_id,ship_method,carrier_name,tracking_no,ship_date,remark,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                no, orderId, sid, o.get("buyer"), o.get("warehouse_id"), method, Biz.str(body, "carrierName"), trackingNo, shipDate, Biz.str(body, "remark"),
+                no, orderId, sid, o.get("buyer"), o.get("warehouse_id"), method, Biz.str(body, "carrierName"), trackingNo, shipDate, Biz.text(body, "remark", "备注", 300),
                 review ? "PENDING_REVIEW" : "REVIEWED", Biz.user(), Biz.now());
         biz.jdbc.update("INSERT INTO sc_shipment_item (shipment_id,order_item_id,sku_id,qty) VALUES (?,?,?,?)", id, item.get("id"), item.get("sku_id"), qty);
         biz.jdbc.update("UPDATE sc_order_item SET shipped_qty=shipped_qty+? WHERE id=?", qty, item.get("id"));
@@ -94,7 +96,7 @@ public class FulfillService {
         if (!"REVIEWED".equals(s.get("status"))) throw new BizException("只有已通过审核的发货单才能生成物流单");
         String carrier = Biz.str(body, "carrier");
         if (carrier == null) throw new BizException("请填写承运商");
-        java.sql.Date plan = Biz.str(body, "planArriveDate") == null ? null : Biz.date(body, "planArriveDate", "预计到达日期");
+        java.sql.Date plan = Biz.str(body, "planArriveDate") == null ? null : Biz.dateAhead(body, "planArriveDate", "预计到达日期");
         String no = docNos.next("LG");
         long lid = biz.insert("INSERT INTO sc_logistics (no,shipment_id,carrier,vehicle_no,driver,driver_phone,plan_arrive_date,status,dispatched_at,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 no, id, carrier, Biz.str(body, "vehicleNo"), Biz.str(body, "driver"), Biz.str(body, "driverPhone"), plan, "IN_TRANSIT", Biz.now(), Biz.user(), Biz.now());
@@ -112,7 +114,7 @@ public class FulfillService {
         if (!"IN_TRANSIT".equals(s.get("status"))) throw new BizException("只有运输中的发货单才能添加在途节点");
         String type = Biz.str(body, "nodeType");
         if (type == null || !List.of("TRANSIT", "DELAY").contains(type)) throw new BizException("请选择节点类型");
-        String note = Biz.str(body, "note");
+        String note = Biz.text(body, "note", "说明", 300);
         if ("DELAY".equals(type)) {
             if (note == null) throw new BizException("延迟必须填写原因");
             biz.jdbc.update("UPDATE sc_logistics SET delay_reason=? WHERE id=?", note, s.get("logistics_id"));
@@ -147,7 +149,7 @@ public class FulfillService {
         if (loc != 0) biz.one("SELECT id FROM bd_location WHERE id=? AND warehouse_id=? AND deleted=0", "库位不属于该收货仓库", loc, wh);
         String ino = docNos.next("IN");
         long inId = biz.insert("INSERT INTO sc_inbound (no,warehouse_id,type,shipment_id,order_id,supplier_id,remark,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-                ino, wh, "PURCHASE", id, orderId, s.get("supplier_id"), Biz.str(body, "remark"), Biz.user(), Biz.now());
+                ino, wh, "PURCHASE", id, orderId, s.get("supplier_id"), Biz.text(body, "remark", "备注", 300), Biz.user(), Biz.now());
         biz.jdbc.update("INSERT INTO sc_inbound_item (inbound_id,sku_id,qty,batch_no,location_id) VALUES (?,?,?,?,?)", inId, sku, recv, batch, loc == 0 ? null : loc);
         stock.change(wh, sku, batch, loc, recv, "INBOUND", "INBOUND", ino, "采购入库 " + s.get("no"));
         biz.jdbc.update("UPDATE sc_shipment_item SET received_qty=?, batch_no=? WHERE id=?", recv, batch, si.get("id"));

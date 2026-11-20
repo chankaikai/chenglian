@@ -43,7 +43,7 @@ public class CountController {
         List<Map<String, Object>> rows = biz.jdbc.queryForList("SELECT sku_id, batch_no, location_id, qty FROM sc_stock WHERE warehouse_id=? AND qty<>0 ORDER BY sku_id, batch_no", wh);
         if (rows.isEmpty()) throw new BizException("该仓库当前没有库存，无需盘点");
         String no = docNos.next("PD");
-        long id = biz.insert("INSERT INTO sc_count (no,warehouse_id,status,remark,created_by,created_at) VALUES (?,?,?,?,?,?)", no, wh, "COUNTING", Biz.str(body, "remark"), Biz.user(), Biz.now());
+        long id = biz.insert("INSERT INTO sc_count (no,warehouse_id,status,remark,created_by,created_at) VALUES (?,?,?,?,?,?)", no, wh, "COUNTING", Biz.text(body, "remark", "备注", 300), Biz.user(), Biz.now());
         for (Map<String, Object> r : rows) {
             biz.jdbc.update("INSERT INTO sc_count_item (count_id,sku_id,batch_no,location_id,book_qty) VALUES (?,?,?,?,?)", id, r.get("sku_id"), r.get("batch_no"), r.get("location_id"), r.get("qty"));
         }
@@ -71,9 +71,9 @@ public class CountController {
     public Result<Void> actual(@PathVariable long id, @RequestBody Map<String, Object> body) {
         Map<String, Object> it = biz.one("SELECT i.*, c.status FROM sc_count_item i JOIN sc_count c ON c.id=i.count_id WHERE i.id=?", "盘点明细不存在", id);
         if (!"COUNTING".equals(it.get("status"))) throw new BizException("盘点已完成，不能修改");
-        BigDecimal act = Biz.dec(body, "actualQty", "实盘数量");
+        BigDecimal act = Biz.decZero(body, "actualQty", "实盘数量");
         BigDecimal diff = act.subtract((BigDecimal) it.get("book_qty"));
-        biz.jdbc.update("UPDATE sc_count_item SET actual_qty=?, diff_qty=?, note=? WHERE id=?", act, diff, Biz.str(body, "note"), id);
+        biz.jdbc.update("UPDATE sc_count_item SET actual_qty=?, diff_qty=?, note=? WHERE id=?", act, diff, Biz.text(body, "note", "备注", 200), id);
         return Result.ok();
     }
 

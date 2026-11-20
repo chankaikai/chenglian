@@ -60,7 +60,7 @@ public class ReturnService implements DocApprovalHandler {
         if (me != null && !me.equals(a.get("buyer"))) throw new BizException(403, "只能对自己的验收单申请退换货");
         String type = Biz.str(body, "returnType");
         if (!List.of("RETURN", "EXCHANGE").contains(type)) throw new BizException("请选择退货或换货");
-        String reason = Biz.str(body, "reason");
+        String reason = Biz.text(body, "reason", "原因", 300);
         if (reason == null) throw new BizException("请填写退换货原因");
         BigDecimal left = ((BigDecimal) a.get("reject_qty")).subtract((BigDecimal) a.get("returned_qty"));
         BigDecimal qty = Biz.str(body, "qty") == null ? left : Biz.dec(body, "qty", "数量");
@@ -112,7 +112,7 @@ public class ReturnService implements DocApprovalHandler {
             biz.jdbc.update("UPDATE sc_order SET total_amount=(SELECT COALESCE(SUM(amount),0) FROM sc_order_item WHERE order_id=?), updated_at=? WHERE id=?", orderId, Biz.now(), orderId);
         }
         biz.jdbc.update("UPDATE sc_return SET status=?, handle_way=?, handle_note=?, updated_by=?, updated_at=? WHERE id=?",
-                "REISSUE".equals(way) ? "REISSUING" : "REFUNDING", way, Biz.str(body, "note"), Biz.user(), Biz.now(), id);
+                "REISSUE".equals(way) ? "REISSUING" : "REFUNDING", way, Biz.text(body, "note", "说明", 300), Biz.user(), Biz.now(), id);
         biz.notifyRole("WH_ADMIN", false, "退货待出库：" + r.get("no"), "数量 " + qty.stripTrailingZeros().toPlainString() + "，请办理退货出库", "RETURN", id, (String) r.get("no"));
         biz.notifyUser((String) r.get("buyer"), false, "供应商已处理退换货：" + r.get("no"), "REISSUE".equals(way) ? "将补发" : "将退款", "RETURN", id, (String) r.get("no"));
         settle.refreshOrder(orderId);

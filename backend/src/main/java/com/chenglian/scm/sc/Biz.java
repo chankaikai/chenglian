@@ -121,16 +121,32 @@ public class Biz {
         return s.isEmpty() ? null : s;
     }
 
+    static final BigDecimal MAX_NUM = new BigDecimal("9999999999");
+
+    /** 必填的正数：最多 4 位小数，不超过 99 亿，拒绝 0、负数、科学计数法写成的天文数字 */
     public static BigDecimal dec(Map<String, Object> m, String k, String label) {
+        return num(m, k, label, false);
+    }
+
+    /** 必填的非负数（可以是 0，比如盘点实盘数量） */
+    public static BigDecimal decZero(Map<String, Object> m, String k, String label) {
+        return num(m, k, label, true);
+    }
+
+    private static BigDecimal num(Map<String, Object> m, String k, String label, boolean allowZero) {
         String s = str(m, k);
         if (s == null) throw new BizException("请填写" + label);
+        BigDecimal d;
         try {
-            BigDecimal d = new BigDecimal(s);
-            if (d.signum() <= 0) throw new BizException(label + "必须大于 0");
-            return d;
+            d = new BigDecimal(s.replace(",", ""));
         } catch (NumberFormatException e) {
-            throw new BizException(label + "格式不正确");
+            throw new BizException(label + "必须是数字，当前填写的是「" + (s.length() > 20 ? s.substring(0, 20) + "…" : s) + "」");
         }
+        if (d.signum() < 0) throw new BizException(label + "不能是负数");
+        if (d.signum() == 0 && !allowZero) throw new BizException(label + "必须大于 0");
+        if (d.compareTo(MAX_NUM) > 0) throw new BizException(label + "过大，请检查是否多输了几位（上限 99 亿）");
+        if (d.stripTrailingZeros().scale() > 4) throw new BizException(label + "最多保留 4 位小数");
+        return d;
     }
 
     public static java.sql.Date date(Map<String, Object> m, String k, String label) {
@@ -139,17 +155,35 @@ public class Biz {
         try {
             return java.sql.Date.valueOf(java.time.LocalDate.parse(s.length() > 10 ? s.substring(0, 10) : s));
         } catch (java.time.format.DateTimeParseException e) {
-            throw new BizException(label + "格式不正确");
+            throw new BizException(label + "格式不正确，应为 年-月-日");
         }
+    }
+
+    /** 未来日期：不能早于今天，也不能晚于三年后（防止把 2026 写成 2062 之类的笔误） */
+    public static java.sql.Date dateAhead(Map<String, Object> m, String k, String label) {
+        java.sql.Date d = date(m, k, label);
+        java.time.LocalDate t = d.toLocalDate(), today = java.time.LocalDate.now();
+        if (t.isBefore(today)) throw new BizException(label + "不能早于今天（" + today + "）");
+        if (t.isAfter(today.plusYears(3))) throw new BizException(label + "超过三年后，请检查年份是否填错");
+        return d;
+    }
+
+    /** 带长度限制的文本：超长直接提示，而不是等数据库报错 */
+    public static String text(Map<String, Object> m, String k, String label, int max) {
+        String s = str(m, k);
+        if (s != null && s.length() > max) throw new BizException(label + "最多 " + max + " 个字，当前 " + s.length() + " 个");
+        return s;
     }
 
     public static Long lng(Map<String, Object> m, String k, String label) {
         String s = str(m, k);
         if (s == null) throw new BizException("请选择" + label);
         try {
-            return (long) Double.parseDouble(s);
+            double d = Double.parseDouble(s);
+            if (d <= 0 || d != Math.rint(d) || d > 9e15) throw new NumberFormatException();
+            return (long) d;
         } catch (NumberFormatException e) {
-            throw new BizException(label + "不正确");
+            throw new BizException(label + "不正确，请重新选择");
         }
     }
 

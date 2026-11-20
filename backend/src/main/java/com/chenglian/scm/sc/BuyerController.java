@@ -49,15 +49,15 @@ public class BuyerController {
         Map<String, Object> sku = biz.one("SELECT k.code, k.status, p.name FROM bd_sku k JOIN bd_spu p ON p.id=k.spu_id WHERE k.id=? AND k.deleted=0", "物料不存在", skuId);
         if (!"ENABLED".equals(sku.get("status"))) throw new BizException("该物料已停用，不能发布需求");
         var qty = Biz.dec(body, "qty", "数量");
-        java.sql.Date expect = Biz.date(body, "expectDate", "期望交期");
-        if (expect.toLocalDate().isBefore(LocalDate.now())) throw new BizException("期望交期不能早于今天");
+        java.sql.Date expect = Biz.dateAhead(body, "expectDate", "期望交期");
         long wh = Biz.lng(body, "warehouseId", "收货仓库");
         biz.one("SELECT id FROM bd_warehouse WHERE id=? AND deleted=0 AND status='ENABLED'", "收货仓库不存在或已停用", wh);
         String no = docNos.next("DM");
         long id = biz.insert("INSERT INTO sc_demand (no,sku_id,qty,expect_date,warehouse_id,remark,status,buyer,buyer_name,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                no, skuId, qty, expect, wh, Biz.str(body, "remark"), "PENDING_RESPONSE", Biz.user(), biz.realName(), Biz.user(), Biz.now());
+                no, skuId, qty, expect, wh, Biz.text(body, "remark", "备注", 300), "PENDING_RESPONSE", Biz.user(), biz.realName(), Biz.user(), Biz.now());
         List<Long> sids = biz.jdbc.queryForList("SELECT DISTINCT ss.supplier_id FROM bd_sku_supplier ss JOIN bd_supplier s ON s.id=ss.supplier_id "
                 + "WHERE ss.sku_id=? AND ss.deleted=0 AND s.deleted=0 AND s.coop_status='ACTIVE'", Long.class, skuId);
+        if (sids.isEmpty()) throw new BizException("该物料还没有「合作中」的供应商，没有人能报价。请先到物料档案关联供应商，或联系管理员");
         for (Long sid : sids) {
             biz.notifySupplier(sid, false, "新的采购需求：" + no, sku.get("name") + " × " + qty.stripTrailingZeros().toPlainString() + "，期望交期 " + expect + "，请尽快报价", "DEMAND", id, no);
         }
@@ -174,7 +174,7 @@ public class BuyerController {
 
     @PostMapping("/orders/{id}/cancel")
     public Result<Void> cancel(@PathVariable long id, @RequestBody(required = false) Map<String, Object> body) {
-        orders.cancel(id, body == null ? null : Biz.str(body, "reason"));
+        orders.cancel(id, body == null ? null : Biz.text(body, "reason", "原因", 300));
         return Result.ok();
     }
 
@@ -186,7 +186,7 @@ public class BuyerController {
 
     @PostMapping("/orders/{id}/reschedule")
     public Result<Void> reschedule(@PathVariable long id, @RequestBody Map<String, Object> body) {
-        orders.reschedule(id, Biz.date(body, "deliveryDate", "新交期"));
+        orders.reschedule(id, Biz.dateAhead(body, "deliveryDate", "新交期"));
         return Result.ok();
     }
 

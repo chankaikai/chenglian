@@ -55,16 +55,16 @@
       <p v-if="dlg.tip" class="tip">{{ dlg.tip }}</p>
       <el-form ref="formRef" :model="form" label-position="top" class="grid">
         <el-form-item v-for="f in dlg.fields" :key="f.prop" :label="f.label" :prop="f.prop" :class="{ full: f.type === 'textarea' || f.type === 'payorg' || f.full }"
-                      :rules="f.required ? [{ required: true, message: '请填写' + f.label, trigger: ['blur', 'change'] }] : []">
+                      :rules="f.required ? [{ required: true, whitespace: true, message: '请填写' + f.label, trigger: ['blur', 'change'] }] : []">
           <el-select v-if="f.type === 'select' || f.type === 'multiselect'" v-model="form[f.prop]" :multiple="f.type === 'multiselect'" filterable clearable
                      :disabled="locked(f)" style="width: 100%">
             <el-option v-for="o in optsOf(f)" :key="o.value" :label="o.label" :value="o.value" />
           </el-select>
           <PayOrgPicker v-else-if="f.type === 'payorg'" v-model="form[f.prop]" />
-          <el-input-number v-else-if="f.type === 'number'" v-model="form[f.prop]" :min="f.min ?? 0" :precision="f.precision ?? 2" controls-position="right" style="width: 100%" />
-          <el-date-picker v-else-if="f.type === 'date'" v-model="form[f.prop]" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+          <el-input-number v-else-if="f.type === 'number'" v-model="form[f.prop]" :min="f.min ?? 0" :max="f.max ?? 9999999999" :precision="f.precision ?? 2" controls-position="right" style="width: 100%" />
+          <el-date-picker v-else-if="f.type === 'date'" v-model="form[f.prop]" type="date" value-format="YYYY-MM-DD" :disabled-date="f.future ? futureOnly : undefined" style="width: 100%" />
           <el-switch v-else-if="f.type === 'switch'" v-model="form[f.prop]" :active-value="1" :inactive-value="0" />
-          <el-input v-else v-model="form[f.prop]" :type="f.type === 'textarea' ? 'textarea' : 'text'" :rows="3" :disabled="locked(f)" :placeholder="f.placeholder" clearable />
+          <el-input v-else v-model="form[f.prop]" :type="f.type === 'textarea' ? 'textarea' : 'text'" :rows="3" :disabled="locked(f)" :placeholder="f.placeholder" :maxlength="f.maxlength || (f.type === 'textarea' ? 300 : 100)" :show-word-limit="f.type === 'textarea'" clearable />
           <div v-if="f.hint" class="hint">{{ f.hint }}</div>
         </el-form-item>
       </el-form>
@@ -200,6 +200,13 @@ async function runAction(a, row) {
   a.done ? a.done(row) : null
   load()
 }
+/** 只能选今天到三年内的日期，和后端 Biz.dateAhead 一致 */
+function futureOnly(d) {
+  const t = new Date(); t.setHours(0, 0, 0, 0)
+  const m = new Date(t); m.setFullYear(m.getFullYear() + 3)
+  return d < t || d > m
+}
+
 async function submit() {
   await formRef.value.validate()
   saving.value = true

@@ -56,9 +56,9 @@ public class OrderService implements DocApprovalHandler {
         BigDecimal qty = Biz.str(body, "qty") == null ? dq.min(qq) : Biz.dec(body, "qty", "订购数量");
         if (qty.compareTo(qq) > 0) throw new BizException("订购数量不能超过供应商的可供数量 " + qq.stripTrailingZeros().toPlainString());
         LocalDate expect = ((java.sql.Date) d.get("expect_date")).toLocalDate(), earliest = ((java.sql.Date) q.get("earliest_date")).toLocalDate();
-        LocalDate delivery = Biz.str(body, "deliveryDate") == null ? (expect.isAfter(earliest) ? expect : earliest) : Biz.date(body, "deliveryDate", "交期").toLocalDate();
+        LocalDate delivery = Biz.str(body, "deliveryDate") == null ? (expect.isAfter(earliest) ? expect : earliest) : Biz.dateAhead(body, "deliveryDate", "交期").toLocalDate();
         if (delivery.isBefore(earliest)) throw new BizException("交期不能早于供应商报价的最早交期 " + earliest);
-        if (delivery.isBefore(LocalDate.now())) throw new BizException("交期不能早于今天");
+        if (delivery.isBefore(LocalDate.now())) throw new BizException("交期不能早于今天。需求的期望交期已过，请手动选一个新的交期");
         Map<String, Object> w = biz.one("SELECT name, address FROM bd_warehouse WHERE id=?", "收货仓库不存在", d.get("warehouse_id"));
         String address = Biz.str(body, "address") != null ? Biz.str(body, "address") : (w.get("name") + (w.get("address") == null ? "" : "，" + w.get("address")));
         BigDecimal price = (BigDecimal) q.get("price");
@@ -68,7 +68,7 @@ public class OrderService implements DocApprovalHandler {
         boolean approval = biz.needApproval("ORDER", amount);
         long id = biz.insert("INSERT INTO sc_order (no,demand_id,quote_id,supplier_id,buyer,buyer_name,warehouse_id,address,delivery_date,total_amount,status,remark,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 no, demandId, q.get("id"), supplierId, d.get("buyer"), d.get("buyer_name"), d.get("warehouse_id"), address, java.sql.Date.valueOf(delivery), amount,
-                approval ? "PENDING_APPROVAL" : "CREATED", Biz.str(body, "remark"), Biz.user(), Biz.now());
+                approval ? "PENDING_APPROVAL" : "CREATED", Biz.text(body, "remark", "备注", 300), Biz.user(), Biz.now());
         biz.jdbc.update("INSERT INTO sc_order_item (order_id,sku_id,qty,price,amount) VALUES (?,?,?,?,?)", id, d.get("sku_id"), qty, price, amount);
         biz.jdbc.update("UPDATE sc_demand SET status='ORDERED', updated_at=? WHERE id=?", Biz.now(), demandId);
         biz.jdbc.update("UPDATE sc_quote SET status='REJECTED' WHERE demand_id=? AND id<>? AND status='SUBMITTED'", demandId, q.get("id"));
@@ -128,7 +128,7 @@ public class OrderService implements DocApprovalHandler {
         Map<String, Object> o = order(id);
         checkBuyer(o);
         if (!List.of("CONFIRMED", "IN_PRODUCTION", "PARTIAL_SHIPPED").contains(o.get("status"))) throw new BizException("当前状态不能重新排期");
-        if (date.toLocalDate().isBefore(LocalDate.now())) throw new BizException("交期不能早于今天");
+        if (date.toLocalDate().isBefore(LocalDate.now())) throw new BizException("交期不能早于今天。需求的期望交期已过，请手动选一个新的交期");
         biz.jdbc.update("UPDATE sc_order SET delivery_date=?, delay_warn=0, updated_at=? WHERE id=?", date, Biz.now(), id);
         biz.notifySupplier(((Number) o.get("supplier_id")).longValue(), false, "订单交期已调整：" + o.get("no"), "新交期 " + date, "ORDER", id, (String) o.get("no"));
     }
@@ -160,8 +160,8 @@ public class OrderService implements DocApprovalHandler {
         if (!List.of("CONFIRMED", "IN_PRODUCTION").contains(o.get("status"))) throw new BizException("订单当前不在生产阶段，不能提交生产反馈");
         String stage = Biz.str(body, "stage");
         if (stage == null || !List.of("PREPARING", "PRODUCING", "QC", "PACKING", "READY").contains(stage)) throw new BizException("请选择生产阶段");
-        java.sql.Date expect = Biz.str(body, "expectFinish") == null ? null : Biz.date(body, "expectFinish", "预计完成时间");
-        String ex = Biz.str(body, "exceptionNote");
+        java.sql.Date expect = Biz.str(body, "expectFinish") == null ? null : Biz.dateAhead(body, "expectFinish", "预计完成时间");
+        String ex = Biz.text(body, "exceptionNote", "异常说明", 300);
         biz.jdbc.update("INSERT INTO sc_prod_feedback (order_id,stage,expect_finish,exception_note,created_by,created_at) VALUES (?,?,?,?,?,?)", id, stage, expect, ex, Biz.user(), Biz.now());
         biz.jdbc.update("UPDATE sc_order SET status='IN_PRODUCTION', updated_at=? WHERE id=?", Biz.now(), id);
         String no = (String) o.get("no"), buyer = (String) o.get("buyer");

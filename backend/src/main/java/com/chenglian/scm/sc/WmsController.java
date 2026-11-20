@@ -50,7 +50,7 @@ public class WmsController {
     @PostMapping("/shipments/{id}/review")
     public Result<Void> review(@PathVariable long id, @RequestBody Map<String, Object> body) {
         boolean pass = Boolean.TRUE.equals(body.get("pass")) || "true".equals(String.valueOf(body.get("pass")));
-        fulfill.review(id, pass, Biz.str(body, "comment"));
+        fulfill.review(id, pass, Biz.text(body, "comment", "意见", 300));
         return Result.ok();
     }
 
@@ -105,7 +105,7 @@ public class WmsController {
         biz.one("SELECT id FROM bd_sku WHERE id=? AND deleted=0", "物料不存在", sku);
         if (loc != 0) biz.one("SELECT id FROM bd_location WHERE id=? AND warehouse_id=? AND deleted=0", "库位不属于所选仓库", loc, wh);
         String no = docNos.next("IN");
-        long id = biz.insert("INSERT INTO sc_inbound (no,warehouse_id,type,remark,created_by,created_at) VALUES (?,?,?,?,?,?)", no, wh, "OTHER", Biz.str(body, "remark"), Biz.user(), Biz.now());
+        long id = biz.insert("INSERT INTO sc_inbound (no,warehouse_id,type,remark,created_by,created_at) VALUES (?,?,?,?,?,?)", no, wh, "OTHER", Biz.text(body, "remark", "备注", 300), Biz.user(), Biz.now());
         biz.jdbc.update("INSERT INTO sc_inbound_item (inbound_id,sku_id,qty,batch_no,location_id) VALUES (?,?,?,?,?)", id, sku, qty, batch, loc == 0 ? null : loc);
         stock.change(wh, sku, batch, loc, qty, "INBOUND", "INBOUND", no, "其他入库");
         Map<String, Object> out = new LinkedHashMap<>();
@@ -134,7 +134,7 @@ public class WmsController {
     public Result<Map<String, Object>> otherOutbound(@RequestBody Map<String, Object> body) {
         long wh = Biz.lng(body, "warehouseId", "仓库"), sku = Biz.lng(body, "skuId", "物料");
         BigDecimal qty = Biz.dec(body, "qty", "数量");
-        String reason = Biz.str(body, "reason");
+        String reason = Biz.text(body, "reason", "原因", 300);
         if (reason == null) throw new BizException("请填写出库原因");
         String no = docNos.next("OUT");
         stock.deduct(wh, sku, qty, Biz.str(body, "batchNo"), "OUTBOUND", "OUTBOUND", no, reason);
@@ -258,7 +258,7 @@ public class WmsController {
 
     @PostMapping("/exceptions/{id}/handle")
     public Result<Void> handle(@PathVariable long id, @RequestBody Map<String, Object> body) {
-        String note = Biz.str(body, "handleNote");
+        String note = Biz.text(body, "handleNote", "处理说明", 300);
         if (note == null) throw new BizException("请填写处理结果");
         Map<String, Object> e = biz.one("SELECT status FROM sc_exception WHERE id=? AND deleted=0", "异常单不存在", id);
         if (!"OPEN".equals(e.get("status"))) throw new BizException("该异常已处理");

@@ -39,11 +39,11 @@ public class SettleService {
         long orderId = ((Number) s.get("order_id")).longValue();
         String no = docNos.next("AC");
         long id = biz.insert("INSERT INTO sc_accept (no,shipment_id,order_id,supplier_id,buyer,sku_id,recv_qty,accept_qty,reject_qty,result,remark,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                no, shipId, orderId, s.get("supplier_id"), s.get("buyer"), item.get("sku_id"), recv, ok, bad, result, Biz.str(body, "remark"), Biz.user(), Biz.now());
+                no, shipId, orderId, s.get("supplier_id"), s.get("buyer"), item.get("sku_id"), recv, ok, bad, result, Biz.text(body, "remark", "备注", 300), Biz.user(), Biz.now());
         biz.jdbc.update("UPDATE sc_order_item SET accepted_qty=accepted_qty+? WHERE id=?", ok, item.get("order_item_id"));
         long sid = ((Number) s.get("supplier_id")).longValue();
         if (bad.signum() > 0) {
-            fulfill.newException("QUALITY", shipId, orderId, "验收不合格 " + bad.stripTrailingZeros().toPlainString() + "（" + no + "）" + (Biz.str(body, "remark") == null ? "" : "：" + Biz.str(body, "remark")));
+            fulfill.newException("QUALITY", shipId, orderId, "验收不合格 " + bad.stripTrailingZeros().toPlainString() + "（" + no + "）" + (Biz.text(body, "remark", "备注", 300) == null ? "" : "：" + Biz.text(body, "remark", "备注", 300)));
             biz.notifySupplier(sid, true, "验收不合格：" + no, "不合格 " + bad.stripTrailingZeros().toPlainString() + "，采购方可能发起退换货", "ACCEPT", id, no);
         }
         if (ok.signum() > 0) {

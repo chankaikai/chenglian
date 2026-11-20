@@ -17,7 +17,7 @@ const toolbar = [{
   label: '发布需求', url: '/sc/buyer/demands', okMsg: '需求已发布，相关供应商已收到通知',
   form: { title: '发布采购需求', okText: '发布', initial: () => ({}), fields: [
     { prop: 'skuId', label: '物料（SKU）', type: 'select', optionsKind: 'sku', required: true, full: true },
-    { prop: 'qty', label: '数量', type: 'number', required: true }, { prop: 'expectDate', label: '期望交期', type: 'date', required: true },
+    { prop: 'qty', label: '数量', type: 'number', required: true }, { prop: 'expectDate', label: '期望交期', type: 'date', future: true, required: true },
     { prop: 'warehouseId', label: '收货仓库', type: 'select', optionsKind: 'warehouse', required: true, full: true },
     { prop: 'remark', label: '备注', type: 'textarea' }] }
 }]
