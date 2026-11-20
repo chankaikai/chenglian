@@ -14,6 +14,7 @@
       </template>
       <el-button @click="reload">查询</el-button>
       <ExportButton v-if="exportKey" :dataset="exportKey" :params="{ keyword, ...query }" />
+      <el-button :icon="Printer" @click="printList">打印列表</el-button>
       <div class="grow" />
       <slot name="toolbar" />
       <el-button v-for="b in toolbar" :key="b.label" :type="b.type || 'primary'" :icon="Plus" @click="runAction(b, null)">{{ b.label }}</el-button>
@@ -21,7 +22,7 @@
     </div>
 
     <div class="glass tbl">
-      <el-table v-loading="loading" :data="rows" stripe row-key="id" empty-text=" ">
+      <el-table v-loading="loading" :data="rows" stripe row-key="id" empty-text=" " :row-class-name="() => (detail ? 'clickable' : '')" @row-click="onRow">
         <el-table-column v-for="c in columns" :key="c.prop" :prop="c.prop" :label="c.label" :width="c.width" :min-width="c.minWidth || 100" show-overflow-tooltip>
           <template #default="{ row }">
             <el-tag v-if="c.map" :type="tagType(c.map, row[c.prop])" effect="light" round>{{ label(c.map, row[c.prop]) }}</el-tag>
@@ -77,6 +78,15 @@
       <PhotoWall v-if="photoVisible" :type="photoCfg.type" :biz-id="Number(photoRow.id)" :editable="photoCfg.editable ? photoCfg.editable(photoRow) : false" :docs="!!photoCfg.docs" />
     </el-dialog>
 
+    <el-drawer v-model="detailVisible" :title="detailTitle" size="min(560px, 96vw)" append-to-body>
+      <template v-if="detailRow">
+        <div class="d-head"><span class="d-tip">点击表格行可查看全部字段</span><el-button :icon="Printer" @click="printDetail">打印</el-button></div>
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item v-for="c in columns" :key="c.prop" :label="c.label">{{ cellText(c, detailRow) }}</el-descriptions-item>
+        </el-descriptions>
+      </template>
+    </el-drawer>
+
     <el-drawer v-model="docVisible" :title="docTitle" size="min(820px, 96vw)" append-to-body>
       <DocView v-if="docVisible" :type="docType" :id="docId" />
     </el-drawer>
@@ -86,7 +96,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Plus } from '@element-plus/icons-vue'
+import { Search, Plus, Printer } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import http from '../api/http'
 import ExportButton from './ExportButton.vue'
@@ -94,6 +104,7 @@ import DocView from './DocView.vue'
 import PhotoWall from './PhotoWall.vue'
 import PayOrgPicker from './PayOrgPicker.vue'
 import { label, tagType, fmt, money } from '../utils/dict'
+import { printDoc } from '../utils/print'
 
 /**
  * 配置驱动的业务列表页：查询条件 + 表格 + 新建/编辑/删除 + 行内动作（弹表单、确认或直接调用）。
@@ -112,7 +123,8 @@ const props = defineProps({
   canCreate: { type: Boolean, default: true }, canEdit: { type: Boolean, default: true }, canDelete: { type: Boolean, default: true },
   rowActions: { type: Array, default: () => [] }, toolbar: { type: Array, default: () => [] },
   docType: String, exportKey: String, opsWidth: { type: Number, default: 200 }, emptyHint: { type: String, default: '当前没有可查看的数据' },
-  fixedParams: { type: Object, default: () => ({}) }
+  fixedParams: { type: Object, default: () => ({}) },
+  detail: { type: Boolean, default: true }   // 点击表格行查看详情（有单据类型的页面打开单据详情，其余显示全部列）
 })
 
 const router = useRouter()
@@ -207,6 +219,36 @@ async function remove(row) {
   if (rows.value.length === 1 && page.current > 1) page.current--
   load()
 }
+const detailVisible = ref(false), detailRow = ref(null)
+const rowNo = (r) => r.no || r.code || r.name || (r.id ? '#' + r.id : '')
+const detailTitle = computed(() => (detailRow.value ? `${props.entityName}详情 · ${rowNo(detailRow.value)}` : ''))
+// 表格里怎么显示，详情和打印里就怎么显示
+function cellText(c, row) {
+  return c.map ? label(c.map, row[c.prop]) : String(show(c, row))
+}
+function onRow(row, column) {
+  if (!props.detail || column?.label === '操作') return
+  if (props.docType && row.id) { openDoc(row); return }
+  detailRow.value = row
+  detailVisible.value = true
+}
+function statusColumn() { return props.columns.find((c) => c.map && /status|状态/i.test(c.prop + c.label)) }
+function printDetail() {
+  const r = detailRow.value
+  if (!r) return
+  const sc = statusColumn()
+  printDoc({
+    title: props.entityName, no: rowNo(r), statusText: sc ? cellText(sc, r) : '',
+    fields: props.columns.map((c) => [c.label, cellText(c, r)])
+  })
+}
+function printList() {
+  printDoc({
+    title: props.title || props.entityName, no: '', statusText: `共 ${page.total} 条，本页 ${rows.value.length} 条`,
+    fields: [], columns: props.columns.map((c) => c.label), rows: rows.value.map((r) => props.columns.map((c) => cellText(c, r))),
+    footer: '列表打印件仅含当前页数据，仅供内部使用。'
+  })
+}
 function openDoc(row) {
   docId.value = row.id
   docTitle.value = row.no || row.code || '单据详情'
@@ -232,4 +274,7 @@ onMounted(() => { loadOpts(props.filters, false); load() })
   .pager { justify-content: center; }
   .tbl { padding: 6px 4px 10px; }
 }
+:deep(.clickable) { cursor: pointer; }
+.d-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.d-tip { color: var(--el-text-color-secondary); font-size: 12px; }
 </style>
