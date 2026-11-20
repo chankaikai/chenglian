@@ -16,7 +16,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
@@ -62,16 +61,36 @@ public class SecurityConfig {
     @org.springframework.beans.factory.annotation.Value("${scm.cors-origins:}")
     private String corsOrigins;
 
+    /**
+     * 跨域规则：来源的主机名与请求的主机名相同（只是端口/协议不同）视为自己人——经 nginx 反代、
+     * HTTPS 访问、Vite 开发代理时浏览器带的 Origin 与后端看到的 Host 端口/协议常常对不上，
+     * 不放行会被 Spring 直接拒绝成 403。其余来源只放行 CORS_ORIGINS 里列出的（默认没有）。
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration c = new CorsConfiguration();
-        // 默认不开放任何跨域来源（前端经 nginx 同源访问）；确需跨域时用环境变量 CORS_ORIGINS 指定，逗号分隔
-        List<String> origins = java.util.Arrays.stream(corsOrigins.split(",")).map(String::trim).filter(x -> !x.isEmpty()).toList();
-        if (!origins.isEmpty()) c.setAllowedOriginPatterns(origins);
-        c.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        c.setAllowedHeaders(List.of("*"));
-        UrlBasedCorsConfigurationSource s = new UrlBasedCorsConfigurationSource();
-        s.registerCorsConfiguration("/**", c);
-        return s;
+        List<String> extra = java.util.Arrays.stream(corsOrigins.split(",")).map(String::trim).filter(x -> !x.isEmpty()).toList();
+        return request -> {
+            CorsConfiguration c = new CorsConfiguration();
+            String origin = request.getHeader("Origin");
+            if (origin != null && sameHost(origin, request)) c.setAllowedOrigins(List.of(origin));
+            else if (!extra.isEmpty()) c.setAllowedOriginPatterns(extra);
+            c.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+            c.setAllowedHeaders(List.of("*"));
+            return c;
+        };
+    }
+
+    static boolean sameHost(String origin, jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            String oh = java.net.URI.create(origin).getHost();
+            String fwd = request.getHeader("X-Forwarded-Host");
+            String host = fwd != null && !fwd.isBlank() ? fwd.split(",")[0].trim() : request.getHeader("Host");
+            if (oh == null || host == null) return false;
+            int i = host.startsWith("[") ? host.indexOf(']') + 1 : host.lastIndexOf(':');
+            String h = i > 0 && i < host.length() && host.charAt(i) == ':' ? host.substring(0, i) : host;
+            return oh.equalsIgnoreCase(h);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 }

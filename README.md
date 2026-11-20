@@ -58,5 +58,6 @@ MySQL 和 Redis 仍用 Docker，后端在 IDEA 里运行，前端用 `npm run de
 | v1.17.4-dev-compose | 本地开发支持：新增 `docker-compose.dev.yml`（只起 MySQL 与 Redis，映射本机 3306/6379，容器与数据卷独立），IDEA 共享运行配置 `.run/ScmApplication.run.xml`（端口 18080、上传目录在项目 data/ 下），前端开发代理地址可用 `VITE_API_TARGET` 配置；README 增加「本地开发」步骤 |
 | v1.17.5-fix-photowall | 修复 v1.15 起 PhotoWall.vue 的语法错误（`if` 后漏了花括号）导致前端构建失败；并用 node 对全部前端脚本做语法检查、对近期改动的模板做标签配对检查 |
 | v1.17.6-pay-logos | 放入 19 个付款方式 Logo（224×128 透明 PNG，均 ≤30KB）；Maestro 的字标原为白色、在白底上看不见，已改为深灰；银行转账、其他方式两项未提供图片，显示首字母圆标 |
+| v1.17.7-fix-cors | 修复登录返回 403：v1.13 把跨域改成「默认不放行」后，经 nginx 反代、HTTPS 或 Vite 开发代理访问时，浏览器带的 Origin 与后端看到的 Host 端口/协议对不上，被 Spring 直接拒绝。现改为：来源主机名与请求主机名相同即放行（端口、协议可不同），其他来源仍只放行 `CORS_ORIGINS` 里列出的；新增单元测试 |
 
 > 说明：每个版本在交付时均未经过完整编译与浏览器实测（开发环境无法联网下载依赖），仅做了语法与引用的静态检查，部署时如遇构建报错请贴日志。
