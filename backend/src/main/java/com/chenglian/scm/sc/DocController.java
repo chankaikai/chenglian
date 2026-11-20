@@ -79,6 +79,18 @@ public class DocController {
             case "STATEMENT":
                 out = simple("STATEMENT", id);
                 break;
+            case "DEMAND":
+                out = demand(id);
+                break;
+            case "INBOUND":
+                out = inbound(id);
+                break;
+            case "OUTBOUND":
+                out = outbound(id);
+                break;
+            case "COUNT":
+                out = count(id);
+                break;
             default:
                 throw new BizException("暂不支持查看该类型的单据");
         }
@@ -212,6 +224,108 @@ public class DocController {
         out.put("items", new ArrayList<>());
         out.put("extra", new ArrayList<>());
         return out;
+    }
+
+    static final Map<String, String[]> DEMAND_STATUS = dict("PENDING_RESPONSE", "待响应", "warning", "QUOTED", "已有报价", "", "CONFIRMED", "已选定报价", "success",
+            "ORDERED", "已下单", "success", "WITHDRAWN", "已撤回", "info", "CLOSED", "已关闭", "info");
+    static final Map<String, String> QUOTE_STATUS = Map.of("SUBMITTED", "待采购方确认", "SELECTED", "已选定", "REJECTED", "未选中", "WITHDRAWN", "已撤回");
+    static final Map<String, String[]> COUNT_STATUS = dict("COUNTING", "盘点中", "warning", "DONE", "已完成", "success");
+    static final Map<String, String[]> NONE = new HashMap<>();
+    static final Map<String, String> INOUT = Map.of("PURCHASE", "采购入库", "OTHER", "其他", "RETURN", "退货出库");
+
+    private static Object ts(Object v) {
+        return v == null ? null : String.valueOf(v).replace('T', ' ');
+    }
+
+    private static Map<String, Object> section(String title, List<Map<String, Object>> columns, List<Map<String, Object>> rows) {
+        Map<String, Object> sec = new LinkedHashMap<>();
+        sec.put("title", title);
+        sec.put("columns", columns);
+        sec.put("rows", TableCrud.camelRows(rows));
+        return sec;
+    }
+
+    private static Map<String, Object> shell(Map<String, Object> head, List<Map<String, Object>> columns, List<Map<String, Object>> items, List<Map<String, Object>> extra) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("head", head);
+        out.put("columns", columns);
+        out.put("items", TableCrud.camelRows(items));
+        out.put("extra", extra);
+        return out;
+    }
+
+    private static void requireWarehouseRole() {
+        if (!CurrentUser.has("ADMIN", "WH_ADMIN")) throw new BizException(403, "没有权限查看这张单据");
+    }
+
+    /** 需求：采购方看自己的；供应商看供货范围内、仍在报价或自己报过价的，且只看到自己的报价；管理员看全部 */
+    private Map<String, Object> demand(long id) {
+        Map<String, Object> d = biz.one("SELECT t.*, p.name spu_name, k.code sku_code, k.spec, k.unit, w.name warehouse_name FROM sc_demand t JOIN bd_sku k ON k.id=t.sku_id JOIN bd_spu p ON p.id=k.spu_id JOIN bd_warehouse w ON w.id=t.warehouse_id WHERE t.id=? AND t.deleted=0", "需求不存在", id);
+        Long sid = null;
+        if (!CurrentUser.has("ADMIN")) {
+            boolean ok = CurrentUser.has("BUYER") && Biz.user().equals(d.get("buyer"));
+            if (!ok && CurrentUser.has("SUPPLIER")) {
+                sid = biz.supplierScope();
+                if (sid != null) {
+                    Integer scope = biz.jdbc.queryForObject("SELECT COUNT(*) FROM bd_sku_supplier WHERE sku_id=? AND supplier_id=? AND deleted=0", Integer.class, d.get("sku_id"), sid);
+                    Integer mine = biz.jdbc.queryForObject("SELECT COUNT(*) FROM sc_quote WHERE demand_id=? AND supplier_id=? AND status<>'WITHDRAWN' AND deleted=0", Integer.class, id, sid);
+                    boolean open = List.of("PENDING_RESPONSE", "QUOTED").contains(d.get("status"));
+                    ok = scope != null && scope > 0 && (open || (mine != null && mine > 0));
+                }
+            }
+            if (!ok) throw new BizException(403, "没有权限查看这张单据");
+        }
+        Object qty = d.get("qty") == null ? null : ((Number) d.get("qty")).doubleValue() + " " + d.get("unit");
+        Map<String, Object> out = shell(head((String) d.get("no"), "采购需求", DEMAND_STATUS, d.get("status"),
+                "采购方", d.get("buyer_name"), "物料", d.get("spu_name") + "（" + d.get("sku_code") + "）", "规格", d.get("spec"), "需求数量", qty,
+                "期望到货", d.get("expect_date"), "收货仓库", d.get("warehouse_name"), "发布时间", ts(d.get("created_at")), "备注", d.get("remark")),
+                new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        String where = "WHERE q.demand_id=? AND q.deleted=0" + (sid != null ? " AND q.supplier_id=" + sid : "");
+        List<Map<String, Object>> qs = biz.jdbc.queryForList("SELECT s.name supplier_name, q.price+0 price, q.qty+0 qty, q.earliest_date, q.status, q.remark, q.created_at FROM sc_quote q JOIN bd_supplier s ON s.id=q.supplier_id "
+                + where + " ORDER BY q.price, q.id", id);
+        for (Map<String, Object> r : qs) {
+            r.put("status", QUOTE_STATUS.getOrDefault(String.valueOf(r.get("status")), String.valueOf(r.get("status"))));
+            r.put("created_at", ts(r.get("created_at")));
+        }
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> extra = (List<Map<String, Object>>) out.get("extra");
+        extra.add(section(sid != null ? "我的报价" : "供应商报价",
+                cols("supplierName", "供应商", "price", "单价", "qty", "可供数量", "earliestDate", "最早交期", "status", "状态", "remark", "备注", "createdAt", "报价时间"), qs));
+        return out;
+    }
+
+    private Map<String, Object> inbound(long id) {
+        requireWarehouseRole();
+        Map<String, Object> t = biz.one("SELECT t.*, w.name warehouse_name, s.name supplier_name, o.no order_no, sh.no shipment_no FROM sc_inbound t JOIN bd_warehouse w ON w.id=t.warehouse_id LEFT JOIN bd_supplier s ON s.id=t.supplier_id "
+                + "LEFT JOIN sc_order o ON o.id=t.order_id LEFT JOIN sc_shipment sh ON sh.id=t.shipment_id WHERE t.id=?", "入库单不存在", id);
+        Map<String, Object> head = head((String) t.get("no"), "入库单", NONE, INOUT.getOrDefault(String.valueOf(t.get("type")), String.valueOf(t.get("type"))),
+                "仓库", t.get("warehouse_name"), "供应商", t.get("supplier_name"), "订单号", t.get("order_no"), "发货单", t.get("shipment_no"), "经办人", t.get("created_by"), "入库时间", ts(t.get("created_at")), "备注", t.get("remark"));
+        head.put("tagType", "success");
+        return shell(head, cols("name", "物料", "spec", "规格", "qty", "数量", "unit", "单位", "batchNo", "批次", "locationCode", "库位"),
+                biz.jdbc.queryForList("SELECT CONCAT(p.code,' ',p.name) name, k.spec, i.qty+0 qty, k.unit, i.batch_no, l.code location_code FROM sc_inbound_item i JOIN bd_sku k ON k.id=i.sku_id JOIN bd_spu p ON p.id=k.spu_id LEFT JOIN bd_location l ON l.id=i.location_id WHERE i.inbound_id=? ORDER BY i.id", id),
+                new ArrayList<>());
+    }
+
+    private Map<String, Object> outbound(long id) {
+        requireWarehouseRole();
+        Map<String, Object> t = biz.one("SELECT t.*, w.name warehouse_name, s.name supplier_name FROM sc_outbound t JOIN bd_warehouse w ON w.id=t.warehouse_id LEFT JOIN bd_supplier s ON s.id=t.supplier_id WHERE t.id=?", "出库单不存在", id);
+        Map<String, Object> head = head((String) t.get("no"), "出库单", NONE, INOUT.getOrDefault(String.valueOf(t.get("type")), String.valueOf(t.get("type"))),
+                "仓库", t.get("warehouse_name"), "关联单号", t.get("ref_no"), "供应商", t.get("supplier_name"), "经办人", t.get("created_by"), "出库时间", ts(t.get("created_at")), "原因", t.get("reason"));
+        head.put("tagType", "success");
+        return shell(head, cols("name", "物料", "spec", "规格", "qty", "数量", "unit", "单位", "batchNo", "批次"),
+                biz.jdbc.queryForList("SELECT CONCAT(p.code,' ',p.name) name, k.spec, i.qty+0 qty, k.unit, i.batch_no FROM sc_outbound_item i JOIN bd_sku k ON k.id=i.sku_id JOIN bd_spu p ON p.id=k.spu_id WHERE i.outbound_id=? ORDER BY i.id", id),
+                new ArrayList<>());
+    }
+
+    private Map<String, Object> count(long id) {
+        requireWarehouseRole();
+        Map<String, Object> t = biz.one("SELECT t.*, w.name warehouse_name FROM sc_count t JOIN bd_warehouse w ON w.id=t.warehouse_id WHERE t.id=? AND t.deleted=0", "盘点单不存在", id);
+        return shell(head((String) t.get("no"), "盘点单", COUNT_STATUS, t.get("status"), "仓库", t.get("warehouse_name"), "创建人", t.get("created_by"), "创建时间", ts(t.get("created_at")),
+                "完成人", t.get("finished_by"), "完成时间", ts(t.get("finished_at")), "备注", t.get("remark")),
+                cols("name", "物料", "spec", "规格", "batchNo", "批次", "locationCode", "库位", "bookQty", "账面数量", "actualQty", "实盘数量", "diffQty", "盈亏", "note", "备注"),
+                biz.jdbc.queryForList("SELECT CONCAT(p.code,' ',p.name) name, k.spec, i.batch_no, l.code location_code, i.book_qty+0 book_qty, i.actual_qty+0 actual_qty, i.diff_qty+0 diff_qty, i.note "
+                        + "FROM sc_count_item i JOIN bd_sku k ON k.id=i.sku_id JOIN bd_spu p ON p.id=k.spu_id LEFT JOIN bd_location l ON l.id=i.location_id WHERE i.count_id=? ORDER BY i.id", id),
+                new ArrayList<>());
     }
 
     private void checkOrderAccess(Map<String, Object> o) {

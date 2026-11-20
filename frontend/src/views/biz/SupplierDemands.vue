@@ -1,5 +1,5 @@
 <template>
-  <BizPage title="需求与报价" subtitle="这里是你供货范围内、正在报价的采购需求。报价后采购方会收到通知，选定前可以修改或在「我的报价」里撤回。" entity-name="需求" endpoint="/sc/supplier/demands" keyword-hint="需求号 / 物料"
+  <BizPage doc-type="DEMAND" title="需求与报价" subtitle="这里是你供货范围内、正在报价的采购需求。报价后采购方会收到通知，选定前可以修改或在「我的报价」里撤回。" entity-name="需求" endpoint="/sc/supplier/demands" keyword-hint="需求号 / 物料"
            :columns="columns" :filters="filters" :row-actions="actions" :ops-width="110" />
 </template>
 <script setup>
@@ -8,7 +8,7 @@ import { matName, qtyUnit } from '../../utils/bizFmt'
 import { DEMAND_STATUS, QUOTE_STATUS } from '../../utils/dict'
 const filters = [{ prop: 'unquoted', label: '报价情况', options: [{ value: '1', label: '我还没报价' }] }]
 const columns = [
-  { prop: 'no', label: '需求号', width: 150 }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: matName },
+  { prop: 'no', label: '需求号', width: 150, link: true }, { prop: 'spuName', label: '物料', minWidth: 150, fmt: matName },
   { prop: 'qty', label: '数量', width: 100, fmt: qtyUnit }, { prop: 'expectDate', label: '期望交期', width: 110, fmt: 'date' },
   { prop: 'warehouseName', label: '收货仓库', width: 110 }, { prop: 'buyerName', label: '采购方', width: 100 }, { prop: 'remark', label: '需求备注', minWidth: 140 },
   { prop: 'myPrice', label: '我的报价', width: 100, fmt: (v) => (v ? Number(v) : '未报价') }, { prop: 'myStatus', label: '报价状态', width: 120, map: QUOTE_STATUS },
