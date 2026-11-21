@@ -138,14 +138,14 @@ public class ProfileController {
         Map<String, Object> u = jdbc.queryForMap("SELECT real_name, gender, id_card, phone, demo_flag FROM sys_user WHERE id=?", id);
         if (((Number) u.get("demo_flag")).intValue() == 1) throw new BizException("演示账号的个人信息不能修改");
         String name = clean(b.get("realName"), 50);
-        if (name == null) throw new BizException("请填写姓名");
+        AccountRules.checkRealName(name);
         String gender = clean(b.get("gender"), 1);
         if (gender != null && !gender.matches("[MF]")) throw new BizException("性别只能是男或女");
         String idCard = clean(b.get("idCard"), 18), phone = clean(b.get("phone"), 11);
         if (idCard != null && idCard.contains("*")) idCard = (String) u.get("id_card");
         else if (idCard != null) idCard = idCard.toUpperCase();
         if (phone != null && phone.contains("*")) phone = (String) u.get("phone");
-        AccountRules.checkIdCard(idCard);
+        if (!java.util.Objects.equals(idCard, u.get("id_card"))) AccountRules.checkIdCard(idCard);
         AccountRules.checkPhone(phone);
         rules.requireFree("手机号", phone, id);
         rules.requireFree("身份证号", idCard, id);

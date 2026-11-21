@@ -60,12 +60,14 @@ public class UserController {
         return Result.ok(p);
     }
 
-    private void normalize(SysUser u, Long self) {
+    private void normalize(SysUser u, Long self, String oldIdCard) {
         u.setEmpNo(blank(u.getEmpNo()));
         u.setPhone(blank(u.getPhone()));
         u.setIdCard(u.getIdCard() == null || u.getIdCard().isBlank() ? null : u.getIdCard().trim().toUpperCase());
         AccountRules.checkPhone(u.getPhone());
-        AccountRules.checkIdCard(u.getIdCard());
+        if (!java.util.Objects.equals(u.getIdCard(), oldIdCard)) AccountRules.checkIdCard(u.getIdCard());   // 没改的老数据不拦
+        AccountRules.checkEmail(u.getEmail());
+        AccountRules.checkPosition(u.getPosition());
         if (u.getGender() != null && !u.getGender().isBlank() && !u.getGender().matches("[MF]")) throw new BizException("性别只能是男或女");
         rules.requireFree("工号", u.getEmpNo(), self);
         rules.requireFree("手机号", u.getPhone(), self);
@@ -79,9 +81,10 @@ public class UserController {
     @PostMapping
     @Transactional
     public Result<Long> create(@RequestBody SysUser u) {
-        if (u.getRealName() == null || u.getRealName().isBlank()) throw new BizException("请填写姓名");
+        AccountRules.checkRealName(u.getRealName());
+        u.setRealName(u.getRealName().strip());
         u.setEmpNo(null);   // 工号由系统自动生成：字母+入职日期+4位流水
-        normalize(u, null);
+        normalize(u, null, null);
         u.setEmpNo(empNos.next());
         // 个人ID 由系统分配（CL + 16 位十六进制），用户之后可自行修改
         String name = u.getUsername() == null || u.getUsername().isBlank() ? null : u.getUsername().trim();
@@ -93,6 +96,8 @@ public class UserController {
         }
         u.setUsername(name);
         u.setId(null);
+        if (u.getPassword() != null && !u.getPassword().isBlank()) AccountRules.checkPassword(u.getPassword(), name);
+        requireDeptAndRoles(u.getDeptId(), u.getRoleIds());
         u.setPassword(encoder.encode(u.getPassword() == null || u.getPassword().isBlank()
                 ? DEFAULT_PASSWORD : u.getPassword()));
         u.setStatus(u.getStatus() == null ? 1 : u.getStatus());
@@ -111,9 +116,10 @@ public class UserController {
     public Result<Void> update(@PathVariable Long id, @RequestBody SysUser u) {
         SysUser old = userMapper.selectById(id);
         if (old == null) throw new BizException(404, "用户不存在");
-        old.setRealName(u.getRealName() == null ? old.getRealName() : u.getRealName());
+        if (u.getRealName() != null) { AccountRules.checkRealName(u.getRealName()); old.setRealName(u.getRealName().strip()); }
+        requireDeptAndRoles(u.getDeptId(), u.getRoleIds());
         if (u.getIdCard() != null && u.getIdCard().contains("*")) u.setIdCard(old.getIdCard());
-        normalize(u, id);
+        normalize(u, id, old.getIdCard());
         old.setPhone(u.getPhone());
         old.setEmail(u.getEmail());
         old.setDeptId(u.getDeptId());
@@ -122,6 +128,8 @@ public class UserController {
         if (u.getPosition() != null) old.setPosition(u.getPosition());
         if (u.getStatus() != null) {
             if ("admin".equals(old.getUsername()) && u.getStatus() == 0) throw new BizException("内置管理员账号不能停用");
+            if (u.getStatus() == 0 && id.equals(com.chenglian.scm.security.CurrentUser.get().getUserId())) throw new BizException("不能停用自己的账号，否则你会被锁在系统外面");
+            if (u.getStatus() != 0 && u.getStatus() != 1) throw new BizException("状态只能是启用或停用");
             old.setStatus(u.getStatus());
         }
         userMapper.updateById(old);
@@ -189,6 +197,17 @@ public class UserController {
         cloud.releaseUser(id);   // 一并释放其云上云空间
         purger.purge(id, com.chenglian.scm.security.CurrentUser.get().getUsername());
         return Result.ok();
+    }
+
+    private void requireDeptAndRoles(Long deptId, List<Long> roleIds) {
+        if (deptId != null) {
+            Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM sys_dept WHERE id=? AND deleted=0", Integer.class, deptId);
+            if (n == null || n == 0) throw new BizException("所选部门不存在，可能已被删除，请刷新后重新选择");
+        }
+        if (roleIds != null && !roleIds.isEmpty()) {
+            Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM sys_role WHERE id IN (" + String.join(",", java.util.Collections.nCopies(roleIds.size(), "?")) + ")", Integer.class, roleIds.toArray());
+            if (n == null || n != roleIds.stream().distinct().count()) throw new BizException("所选角色里有不存在的，请刷新后重新选择");
+        }
     }
 
     private void saveRoles(Long userId, List<Long> roleIds) {

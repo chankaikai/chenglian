@@ -106,7 +106,7 @@ public class AuthController {
         if (!encoder.matches(req.getOldPassword(), user.getPassword())) {
             throw new BizException("原密码不正确");
         }
-        AccountRules.checkPassword(req.getNewPassword());
+        AccountRules.checkPassword(req.getNewPassword(), user.getUsername());
         if (req.getNewPassword().equals(req.getOldPassword())) {
             throw new BizException("新密码不能与原密码相同");
         }
