@@ -27,7 +27,7 @@
         </el-table>
       </template>
       <template v-else>
-      <el-table v-loading="loading" :data="rows" stripe>
+      <el-table v-loading="loading" :data="rows" stripe class="clickable" @row-click="onRow">
         <el-table-column prop="createdAt" label="时间" width="180" />
         <el-table-column prop="username" label="账号" width="130" />
         <template v-if="tab === 'login'">
@@ -50,13 +50,16 @@
                      layout="total, sizes, prev, pager, next, jumper" :page-sizes="[10, 20, 50, 100, 200]" background class="pager" @change="load" />
       </template>
     </div>
-  </div>
+    <RowDetail v-model="detailOn" :title="tab === 'login' ? '登录记录' : '操作记录'" :no="detail.username" :status-text="detail.success ? '成功' : '失败'" :fields="detailFields" />
+</div>
 </template>
 
 <script setup>
 import { autoRefresh } from '../../utils/autoRefresh'
 import ExportButton from '../../components/ExportButton.vue'
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import RowDetail from '../../components/RowDetail.vue'
+import { isPlainRowClick } from '../../utils/rowClick'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuth } from '../../stores/auth'
 import http from '../../api/http'
@@ -67,6 +70,18 @@ const auth = useAuth()
 const online = ref([])
 const tab = ref('login')
 const rows = ref([])
+const detailOn = ref(false), detail = ref({})
+const detailFields = computed(() => {
+  const r = detail.value
+  const base = [['时间', r.createdAt], ['账号', r.username], ['结果', r.success ? t('成功') : t('失败')]]
+  const mid = tab.value === 'login' ? [['说明', t(r.message)]] : [['操作', opText(r.httpMethod, r.uri)], ['请求方式', r.httpMethod], ['请求地址', r.uri], ['耗时（毫秒）', r.costMs]]
+  return [...base, ...mid, ['IP', r.ip], ['归属地', r.ipRegion]]
+})
+function onRow(row, column, event) {
+  if (!isPlainRowClick(column, event)) return
+  detail.value = row
+  detailOn.value = true
+}
 const loading = ref(false)
 const page = reactive({ current: 1, size: 15, total: 0 })
 

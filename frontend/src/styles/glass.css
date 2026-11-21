@@ -107,3 +107,6 @@ html.lg .el-table th.el-table-fixed-column--left, html.lg .el-table th.el-table-
 html.lg .el-table tr:hover > td.el-table-fixed-column--left, html.lg .el-table tr:hover > td.el-table-fixed-column--right { background: var(--fixed-bg) !important; background-image: none; }
 /* 表头文字不换行，窄列不再互相压住 */
 .el-table th.el-table__cell > .cell { white-space: nowrap; }
+
+/* 点击整行可查看详情的表格 */
+.el-table.clickable .el-table__row { cursor: pointer; }

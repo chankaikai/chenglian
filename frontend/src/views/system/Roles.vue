@@ -8,7 +8,7 @@
       <el-button v-if="canEdit" type="primary" :icon="Plus" @click="openCreate">新增角色</el-button>
     </div>
     <div class="glass tbl">
-      <el-table v-loading="loading" :data="rows" stripe>
+      <el-table v-loading="loading" :data="rows" stripe class="clickable" @row-click="onRow">
         <el-table-column prop="name" label="角色名称" width="160">
           <template #default="{ row }">{{ row.name }}<el-tag v-if="row.custom === 1" size="small" type="warning" style="margin-left: 6px">自定义</el-tag></template>
         </el-table-column>
@@ -33,6 +33,8 @@
         </el-table-column>
       </el-table>
     </div>
+
+    <RowDetail v-model="detailOn" title="角色信息" :no="detail.code" :status-text="detail.status === 1 ? '启用' : '停用'" :fields="detailFields" />
 
     <el-dialog v-model="visible" :title="form.id ? '编辑角色 · ' + form.name : '新增角色'" width="520px" append-to-body>
       <el-form :model="form" label-position="top">
@@ -64,12 +66,26 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { useAuth } from '../../stores/auth'
 import http from '../../api/http'
+import RowDetail from '../../components/RowDetail.vue'
+import { isPlainRowClick } from '../../utils/rowClick'
 
 const auth = useAuth()
 const canEdit = auth.hasRole('ADMIN')
 const scope = { SELF: '仅本人', DEPT: '本部门', COMPANY: '全公司', CUSTOM: '自定义' }
 const MOD = { buyer: '采购方', supplier: '供应商', wms: '仓储物流', admin: '业务管理' }
 const rows = ref([])
+const detailOn = ref(false), detail = ref({})
+const detailFields = computed(() => {
+  const r = detail.value
+  return [['角色名称', r.name], ['角色代码', r.code], ['权限模板', r.baseCode ? nameOf(r.baseCode) : ''], ['职责说明', r.description],
+    ['可见模块', r.perms ? String(r.perms).split(',').filter(Boolean).map((m) => MOD[m] || m).join('、') : '按角色默认'],
+    ['数据范围', scope[r.dataScope] || r.dataScope], ['类型', r.custom === 1 ? '自定义角色' : '内置角色'], ['状态', r.status === 1 ? '启用' : '停用']]
+})
+function onRow(row, column, event) {
+  if (!isPlainRowClick(column, event)) return
+  detail.value = row
+  detailOn.value = true
+}
 const loading = ref(false)
 const visible = ref(false)
 const form = reactive({ permList: [] })

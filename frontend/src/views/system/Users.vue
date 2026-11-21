@@ -19,7 +19,7 @@
       <el-button type="primary" :icon="Plus" @click="openCreate">新建用户</el-button>
     </div>
     <div class="glass tbl">
-      <el-table v-loading="loading" :data="rows" stripe @selection-change="(v) => (sel = v)">
+      <el-table v-loading="loading" :data="rows" stripe class="clickable" @selection-change="(v) => (sel = v)" @row-click="onRow">
         <el-table-column type="selection" width="44" />
         <el-table-column prop="username" label="个人ID" min-width="190" show-overflow-tooltip />
         <el-table-column prop="empNo" label="工号" width="150" />
@@ -49,6 +49,8 @@
       <el-pagination v-model:current-page="page.current" v-model:page-size="page.size" :total="page.total"
                      layout="total, sizes, prev, pager, next, jumper" :page-sizes="[10, 20, 50, 100, 200]" background class="pager" @change="load" />
     </div>
+
+    <RowDetail v-model="detailOn" title="用户信息" :no="detail.username" :status-text="detail.status === 1 ? '启用' : '停用'" :fields="detailFields" />
 
     <el-dialog v-model="visible" :title="form.id ? '编辑用户' : '新建用户'" width="520px" append-to-body :close-on-click-modal="false">
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
@@ -83,7 +85,9 @@
 import { autoRefresh } from '../../utils/autoRefresh'
 import ExportButton from '../../components/ExportButton.vue'
 import ImportDialog from '../../components/ImportDialog.vue'
-import { onMounted, reactive, ref } from 'vue'
+import RowDetail from '../../components/RowDetail.vue'
+import { isPlainRowClick } from '../../utils/rowClick'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, Plus } from '@element-plus/icons-vue'
 import http from '../../api/http'
@@ -91,6 +95,20 @@ import { useAuth } from '../../stores/auth'
 const auth = useAuth()
 
 const rows = ref([]), roles = ref([]), depts = ref([])
+const detailOn = ref(false), detail = ref({})
+const ts = (v) => String(v || '').replace('T', ' ').slice(0, 19)
+const detailFields = computed(() => {
+  const u = detail.value
+  return [['个人ID', u.username], ['姓名', u.realName], ['工号', u.empNo], ['性别', u.gender === 'M' ? '男' : u.gender === 'F' ? '女' : ''],
+    ['手机号', u.phone], ['身份证号（已脱敏）', u.idCard], ['邮箱', u.email], ['部门', depts.value.find((d) => d.id === u.deptId)?.name], ['职位', u.position],
+    ['角色', (u.roleNames || []).join('、')], ['状态', u.status === 1 ? '启用' : '停用'], ['2FA', u.twofaEnabled ? '已绑定' : '未绑定'],
+    ['强制 2FA', u.force2fa ? '是' : '否'], ['最近登录', ts(u.lastLoginAt)]]
+})
+function onRow(row, column, event) {
+  if (!isPlainRowClick(column, event)) return
+  detail.value = row
+  detailOn.value = true
+}
 const loading = ref(false), saving = ref(false), visible = ref(false)
 const keyword = ref('')
 const formRef = ref()
