@@ -7,6 +7,17 @@
         <el-button v-if="pending.submitter && pending.submitter === auth.user?.username" size="small" type="warning" plain @click="withdraw">撤回</el-button>
         <span>已等待：<b>{{ waitText(pending.waitMinutes) }}</b><el-tag v-if="pending.overdue" type="danger" size="small" round style="margin-left: 6px">已超时</el-tag></span>
       </div>
+      <div v-if="doc.flow" class="flow">
+        <el-steps :active="doc.flow.state === 'done' ? doc.flow.steps.length : doc.flow.current" finish-status="success"
+                  :process-status="doc.flow.state === 'fail' ? 'error' : 'process'" align-center>
+          <el-step v-for="s in doc.flow.steps" :key="s" :title="s" />
+        </el-steps>
+      </div>
+      <div v-if="doc.owner" class="owner-bar">
+        <span>当前该找：<b>{{ doc.owner.who }}</b>（{{ doc.owner.role }}）</span>
+        <span v-if="doc.owner.contact">联系方式：<b>{{ doc.owner.contact }}</b></span>
+        <span class="tip">{{ doc.owner.tip }}</span>
+      </div>
       <div class="head">
         <div>
           <span class="no">{{ doc.head.no }}</span>
@@ -104,7 +115,8 @@ function print() {
     title: d.head.title || '单据',
     no: d.head.no,
     statusText: d.head.statusName || d.head.status,
-    fields: d.head.fields || [],
+    fields: [...(d.head.fields || []), ...(d.flow ? [['流程进度', d.flow.steps.map((x, i) => (i < (d.flow.state === 'done' ? d.flow.steps.length : d.flow.current) ? '✓' : i === d.flow.current ? (d.flow.state === 'fail' ? '✗' : '▶') : '○') + x).join(' → ')]] : []),
+      ...(d.owner ? [['当前该找', `${d.owner.who}（${d.owner.role}）${d.owner.contact ? ' ' + d.owner.contact : ''}`]] : [])],
     columns: cols.length ? cols.map((x) => x.label) : null,
     rows: cols.length ? d.items.map((r) => cols.map((x) => r[x.prop] ?? '-')) : null,
     approvals: (d.approvals || []).map((a) => ({
@@ -119,6 +131,9 @@ defineExpose({ reload: load, print })
 <style scoped>
 .pending-bar { display: flex; gap: 22px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; background: rgba(245, 158, 11, .14); font-size: 13px; }
 .pending-bar.over { background: rgba(239, 68, 68, .14); }
+.flow { margin: 4px 0 14px; padding: 12px 8px 4px; border-radius: 12px; background: rgba(120, 130, 150, .08); }
+.owner-bar { display: flex; gap: 22px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; background: rgba(59, 130, 246, .12); font-size: 13px; }
+.owner-bar .tip { color: #666; }
 .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
 .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .no { font-size: 18px; font-weight: 600; }

@@ -123,6 +123,90 @@ public class DocController {
         return h;
     }
 
+    // ---------------- 流程进度条 与 “该找谁” ----------------
+
+    /** state：run 进行中 / done 已完成 / fail 在该步骤终止（驳回、拒单、取消） */
+    private static Map<String, Object> flow(List<String> steps, int cur, String state) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("steps", steps);
+        m.put("current", cur);
+        m.put("state", state);
+        return m;
+    }
+
+    private static Map<String, Object> owner(String role, String who, String contact, String tip) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("role", role);
+        m.put("who", who);
+        m.put("contact", contact);
+        m.put("tip", tip);
+        return m;
+    }
+
+    private Map<String, Object> supplierOwner(Object supplierId, Object name, String tip) {
+        String contact = null;
+        List<Map<String, Object>> l = biz.jdbc.queryForList("SELECT contact, phone FROM bd_supplier WHERE id=?", supplierId);
+        if (!l.isEmpty()) {
+            Object c = l.get(0).get("contact"), p = l.get(0).get("phone");
+            contact = ((c == null ? "" : c + " ") + (p == null ? "" : p)).strip();
+            if (contact.isEmpty()) contact = null;
+        }
+        return owner("供应商", String.valueOf(name), contact, tip);
+    }
+
+    private Map<String, Object> buyerOwner(Object buyerName, Object buyerAccount, String tip) {
+        return owner("采购方", String.valueOf(buyerName != null ? buyerName : buyerAccount), null, tip);
+    }
+
+    /** 仓储管理员没有固定的单据归属人，列出当前可办理的人 */
+    private Map<String, Object> whOwner(String tip) {
+        List<String> names = biz.jdbc.queryForList("SELECT DISTINCT u.real_name FROM sys_user u JOIN sys_user_role ur ON ur.user_id=u.id JOIN sys_role r ON r.id=ur.role_id "
+                + "WHERE (r.code='WH_ADMIN' OR r.base_code='WH_ADMIN') AND u.status=1 AND u.deleted=0 ORDER BY u.id LIMIT 5", String.class);
+        return owner("仓储管理员", names.isEmpty() ? "暂无可用的仓储管理员，请联系系统管理员" : String.join("、", names), null, tip);
+    }
+
+    private static final List<String> ORDER_STEPS = List.of("下单", "审批", "供应商接单", "生产发货", "仓储收货", "验收", "结算");
+    private static final Map<String, Integer> ORDER_AT = Map.ofEntries(Map.entry("PENDING_APPROVAL", 1), Map.entry("APPROVAL_REJECTED", 1), Map.entry("CREATED", 2),
+            Map.entry("SUPPLIER_REJECTED", 2), Map.entry("CONFIRMED", 3), Map.entry("IN_PRODUCTION", 3), Map.entry("PARTIAL_SHIPPED", 3), Map.entry("SHIPPED", 4),
+            Map.entry("PARTIAL_RECEIVED", 4), Map.entry("RECEIVED", 5), Map.entry("ACCEPTED", 6), Map.entry("CLOSED", 7), Map.entry("CANCELLED", 0));
+
+    private void orderFlow(Map<String, Object> out, Map<String, Object> o) {
+        String st = String.valueOf(o.get("status"));
+        int at = ORDER_AT.getOrDefault(st, 0);
+        boolean fail = List.of("APPROVAL_REJECTED", "SUPPLIER_REJECTED", "CANCELLED").contains(st);
+        out.put("flow", flow(ORDER_STEPS, at, "CLOSED".equals(st) ? "done" : fail ? "fail" : "run"));
+        Object sup = o.get("supplier_name"), sid = o.get("supplier_id");
+        Map<String, Object> w = switch (st) {
+            case "CREATED" -> supplierOwner(sid, sup, "请供应商确认接单或拒单");
+            case "CONFIRMED", "IN_PRODUCTION", "PARTIAL_SHIPPED" -> supplierOwner(sid, sup, "请供应商备货并提交发货申请");
+            case "SHIPPED", "PARTIAL_RECEIVED" -> whOwner("货物在途或待收，请仓储确认收货入库");
+            case "RECEIVED" -> buyerOwner(o.get("buyer_name"), o.get("buyer"), "请采购方验收（合格/不合格数量）");
+            case "ACCEPTED" -> buyerOwner(o.get("buyer_name"), o.get("buyer"), "请采购方生成并核对对账单，完成结算");
+            case "APPROVAL_REJECTED" -> buyerOwner(o.get("buyer_name"), o.get("buyer"), "审批被驳回，请采购方按意见修改后重新提交");
+            case "SUPPLIER_REJECTED" -> buyerOwner(o.get("buyer_name"), o.get("buyer"), "供应商拒单，请采购方重新选择供应商或调整后再下单");
+            default -> null;   // PENDING_APPROVAL 由审批待办条显示；已结算、已取消无需再找人
+        };
+        if (w != null) out.put("owner", w);
+    }
+
+    private static final List<String> SHIP_STEPS = List.of("提交", "仓储审核", "发运", "在途", "签收");
+    private static final Map<String, Integer> SHIP_AT = Map.of("PENDING_REVIEW", 1, "REVIEW_REJECTED", 1, "REVIEWED", 2, "IN_TRANSIT", 3, "ARRIVED", 4, "SIGNED", 5, "CANCELLED", 0);
+
+    private void shipFlow(Map<String, Object> out, Map<String, Object> s) {
+        String st = String.valueOf(s.get("status"));
+        boolean fail = List.of("REVIEW_REJECTED", "CANCELLED").contains(st);
+        out.put("flow", flow(SHIP_STEPS, SHIP_AT.getOrDefault(st, 0), "SIGNED".equals(st) ? "done" : fail ? "fail" : "run"));
+        Map<String, Object> w = switch (st) {
+            case "PENDING_REVIEW" -> whOwner("请仓储审核这张发货单");
+            case "REVIEWED" -> whOwner("请仓储安排发运（登记承运和车辆）");
+            case "IN_TRANSIT" -> whOwner("运输中，请仓储登记在途节点，到货后登记到达");
+            case "ARRIVED" -> whOwner("货已到达，请仓储收货确认并入库");
+            case "REVIEW_REJECTED" -> supplierOwner(s.get("supplier_id"), s.get("supplier_name"), "审核未通过，请供应商按审核意见修改后重新提交");
+            default -> null;
+        };
+        if (w != null) out.put("owner", w);
+    }
+
     private Map<String, Object> order(long id) {
         Map<String, Object> o = biz.one("SELECT t.*, s.name supplier_name, w.name warehouse_name FROM sc_order t JOIN bd_supplier s ON s.id=t.supplier_id JOIN bd_warehouse w ON w.id=t.warehouse_id WHERE t.id=? AND t.deleted=0", "订单不存在", id);
         checkOrderAccess(o);
@@ -145,6 +229,7 @@ public class DocController {
         sec.put("rows", TableCrud.camelRows(fb));
         extra.add(sec);
         out.put("extra", extra);
+        orderFlow(out, o);
         return out;
     }
 
@@ -177,6 +262,7 @@ public class DocController {
         sec.put("rows", TableCrud.camelRows(tr));
         out.put("extra", new ArrayList<>(List.of(sec)));
         out.put("photos", Map.of("type", "SHIPMENT", "id", id));
+        shipFlow(out, s);
         return out;
     }
 
@@ -223,6 +309,8 @@ public class DocController {
         out.put("columns", new ArrayList<>());
         out.put("items", new ArrayList<>());
         out.put("extra", new ArrayList<>());
+        if ("RETURN".equals(type)) returnFlow(out, r);
+        else if ("STATEMENT".equals(type)) stmtFlow(out, r);
         return out;
     }
 
@@ -289,6 +377,17 @@ public class DocController {
         }
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> extra = (List<Map<String, Object>>) out.get("extra");
+        String ds = String.valueOf(d.get("status"));
+        int dat = switch (ds) { case "PENDING_RESPONSE", "QUOTED" -> 1; case "CONFIRMED" -> 2; case "ORDERED", "CLOSED" -> 4; default -> 0; };
+        out.put("flow", flow(List.of("发布", "供应商报价", "选定报价", "下单"), dat, List.of("ORDERED", "CLOSED").contains(ds) ? "done" : "WITHDRAWN".equals(ds) ? "fail" : "run"));
+        if ("PENDING_RESPONSE".equals(ds) && sid != null) {
+            out.put("owner", owner("供应商", "你（尚未报价）", null, "请在报价截止前提交你的报价；其他供应商的信息不会显示"));   // 不向供应商暴露竞争对手
+        } else if ("PENDING_RESPONSE".equals(ds)) {
+            List<String> names = biz.jdbc.queryForList("SELECT DISTINCT s.name FROM bd_sku_supplier ss JOIN bd_supplier s ON s.id=ss.supplier_id WHERE ss.sku_id=? AND ss.deleted=0 AND s.deleted=0 AND s.coop_status='ACTIVE' LIMIT 5", String.class, d.get("sku_id"));
+            out.put("owner", owner("供应商", names.isEmpty() ? "该物料暂无合作中的供应商" : String.join("、", names), null, "等待供货范围内的供应商报价"));
+        } else if ("QUOTED".equals(ds) || "CONFIRMED".equals(ds)) {
+            out.put("owner", buyerOwner(d.get("buyer_name"), d.get("buyer"), "QUOTED".equals(ds) ? "已有报价，请采购方比较后选定" : "报价已选定，请采购方创建订单"));
+        }
         extra.add(section(sid != null ? "我的报价" : "供应商报价",
                 cols("supplierName", "供应商", "price", "单价", "qty", "可供数量", "earliestDate", "最早交期", "status", "状态", "remark", "备注", "createdAt", "报价时间"), qs));
         return out;
@@ -326,6 +425,50 @@ public class DocController {
                 biz.jdbc.queryForList("SELECT CONCAT(p.code,' ',p.name) name, k.spec, i.batch_no, l.code location_code, i.book_qty+0 book_qty, i.actual_qty+0 actual_qty, i.diff_qty+0 diff_qty, i.note "
                         + "FROM sc_count_item i JOIN bd_sku k ON k.id=i.sku_id JOIN bd_spu p ON p.id=k.spu_id LEFT JOIN bd_location l ON l.id=i.location_id WHERE i.count_id=? ORDER BY i.id", id),
                 new ArrayList<>());
+    }
+
+    private static final List<String> RET_STEPS = List.of("申请", "审批", "供应商处理", "仓储出库", "办结");
+
+    private void returnFlow(Map<String, Object> out, Map<String, Object> r) {
+        String st = String.valueOf(r.get("status"));
+        boolean handled = List.of("REISSUING", "REFUNDING").contains(st);
+        int at = switch (st) {
+            case "PENDING_APPROVAL", "APPROVAL_REJECTED" -> 1;
+            case "APPLIED" -> 2;
+            case "REISSUING", "REFUNDING" -> r.get("outbound_no") == null ? 3 : 4;
+            case "DONE" -> 5;
+            default -> 0;
+        };
+        boolean fail = List.of("APPROVAL_REJECTED", "CANCELLED").contains(st);
+        out.put("flow", flow(RET_STEPS, at, "DONE".equals(st) ? "done" : fail ? "fail" : "run"));
+        Map<String, Object> w = null;
+        if ("APPLIED".equals(st)) w = supplierOwner(r.get("supplier_id"), r.get("supplier_name"), "请供应商选择补发或退款并说明处理方式");
+        else if (handled && r.get("outbound_no") == null) w = whOwner("请仓储办理退货出库");
+        else if (handled) w = supplierOwner(r.get("supplier_id"), r.get("supplier_name"), "仓储已出库，请供应商完成补发或退款后办结");
+        else if ("APPROVAL_REJECTED".equals(st)) w = buyerOwner(null, r.get("buyer"), "审批被驳回，请采购方修改后重新申请");
+        if (w != null) out.put("owner", w);
+    }
+
+    private static final List<String> STMT_STEPS = List.of("生成", "采购方核对", "供应商确认", "结算");
+
+    private void stmtFlow(Map<String, Object> out, Map<String, Object> r) {
+        String st = String.valueOf(r.get("status"));
+        int at = switch (st) {
+            case "PENDING_BUYER" -> 1;
+            case "PENDING_SUPPLIER", "DISPUTED" -> 2;
+            case "SUPPLIER_CONFIRMED" -> 3;
+            case "SETTLED" -> 4;
+            default -> 0;
+        };
+        out.put("flow", flow(STMT_STEPS, at, "SETTLED".equals(st) ? "done" : "DISPUTED".equals(st) ? "fail" : "run"));
+        Map<String, Object> w = switch (st) {
+            case "PENDING_BUYER" -> buyerOwner(null, r.get("buyer"), "请采购方核对金额并提交给供应商");
+            case "PENDING_SUPPLIER" -> supplierOwner(r.get("supplier_id"), r.get("supplier_name"), "请供应商确认对账金额，有出入可提出异议");
+            case "DISPUTED" -> buyerOwner(null, r.get("buyer"), "供应商有异议，请采购方沟通并重新核对");
+            case "SUPPLIER_CONFIRMED" -> buyerOwner(null, r.get("buyer"), "供应商已确认，请采购方完成结算并填写支付机构");
+            default -> null;
+        };
+        if (w != null) out.put("owner", w);
     }
 
     private void checkOrderAccess(Map<String, Object> o) {
