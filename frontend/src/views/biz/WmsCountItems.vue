@@ -17,5 +17,5 @@ const columns = [
   { prop: 'note', label: '备注', minWidth: 120 }
 ]
 const actions = [{ label: '录入实盘', show: (r) => r.countStatus === 'COUNTING', url: (r) => `/sc/wms/count-items/${r.id}/actual`,
-  form: { title: '录入实盘数量', okText: '保存', initial: (r) => ({ actualQty: r.actualQty == null ? Number(r.bookQty) : Number(r.actualQty), note: r.note }), fields: [{ prop: 'actualQty', label: '实盘数量', type: 'number', required: true }, { prop: 'note', label: '备注' }] } }]
+  form: { title: '录入实盘数量', okText: '保存', initial: (r) => ({ actualQty: r.actualQty == null ? Number(r.bookQty) : Number(r.actualQty), note: r.note }), fields: [{ prop: 'actualQty', label: '实盘数量', type: 'number', required: true, allowZero: true }, { prop: 'note', label: '备注' }] } }]
 </script>

@@ -36,7 +36,7 @@ const actions = [
   { label: '收货确认', show: (r) => ['IN_TRANSIT', 'ARRIVED'].includes(r.status), url: (r) => `/sc/wms/shipments/${r.id}/receive`,
     form: { title: '收货确认', tip: '核对实收数量后确认：系统会自动生成入库单、增加库存，并通知采购方验收。实收少于发货会生成异常单并释放差额。', okText: '确认收货入库',
       initial: (r) => ({ receivedQty: r.shipQty }), fields: [
-        { prop: 'receivedQty', label: '实收数量', type: 'number', required: true }, { prop: 'batchNo', label: '批次号', hint: '不填则按当天日期生成' },
+        { prop: 'receivedQty', label: '实收数量', type: 'number', required: true, allowZero: true }, { prop: 'batchNo', label: '批次号', hint: '不填则按当天日期生成' },
         { prop: 'locationId', label: '入库库位', type: 'select', optionsKind: 'location' }, { prop: 'remark', label: '备注', type: 'textarea' }] } }
 ]
 </script>

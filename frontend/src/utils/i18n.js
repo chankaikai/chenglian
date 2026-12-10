@@ -57,7 +57,8 @@ export function setLocale(code, persist = true) {
   if (persist) { try { localStorage.setItem(KEY, code) } catch { /* ignore */ } }
   const l = LANGS.find((x) => x.code === code)
   document.documentElement.lang = code
-  document.documentElement.dir = l?.rtl ? 'rtl' : 'ltr'
+  // 页面样式目前是左右写死的，设成 rtl 会让布局错位；文字本身的从右到左由浏览器按字符自动处理。等样式改成逻辑属性后再恢复 l?.rtl
+  document.documentElement.dir = 'ltr'
   loadEl(code)
 }
 setLocale(locale.value, false)

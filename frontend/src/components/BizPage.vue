@@ -53,9 +53,10 @@
 
     <el-dialog v-model="visible" :title="dlg.title" width="620px" append-to-body :close-on-click-modal="false" :before-close="guard.beforeClose">
       <p v-if="dlg.tip" class="tip">{{ dlg.tip }}</p>
+      <p v-if="dlg.fields.some((f) => f.required)" class="req-tip"><span>*</span> 为必填项</p>
       <el-form ref="formRef" :model="form" label-position="top" class="grid">
-        <el-form-item v-for="f in dlg.fields" :key="f.prop" :label="f.label" :prop="f.prop" :class="{ full: f.type === 'textarea' || f.type === 'payorg' || f.full }"
-                      :rules="f.required ? [{ required: true, whitespace: true, message: '请填写' + f.label, trigger: ['blur', 'change'] }] : []">
+        <el-form-item v-for="f in dlg.fields" :key="f.prop" :label="f.label + (f.unit ? '（' + f.unit + '）' : '')" :prop="f.prop" :class="{ full: f.type === 'textarea' || f.type === 'payorg' || f.full }"
+                      :rules="rulesOf(f)">
           <el-select v-if="f.type === 'select' || f.type === 'multiselect'" v-model="form[f.prop]" :multiple="f.type === 'multiselect'" filterable clearable
                      :disabled="locked(f)" style="width: 100%">
             <el-option v-for="o in optsOf(f)" :key="o.value" :label="o.label" :value="o.value" />
@@ -64,7 +65,7 @@
           <el-input-number v-else-if="f.type === 'number'" v-model="form[f.prop]" :min="f.min ?? 0" :max="f.max ?? 9999999999" :precision="f.precision ?? 2" controls-position="right" style="width: 100%" />
           <el-date-picker v-else-if="f.type === 'date'" v-model="form[f.prop]" type="date" value-format="YYYY-MM-DD" :disabled-date="f.future ? futureOnly : undefined" style="width: 100%" />
           <el-switch v-else-if="f.type === 'switch'" v-model="form[f.prop]" :active-value="1" :inactive-value="0" />
-          <el-input v-else v-model="form[f.prop]" :type="f.type === 'textarea' ? 'textarea' : 'text'" :rows="3" :disabled="locked(f)" :placeholder="f.placeholder" :maxlength="f.maxlength || (f.type === 'textarea' ? 300 : 100)" :show-word-limit="f.type === 'textarea'" clearable />
+          <el-input v-else v-model="form[f.prop]" :type="f.type === 'textarea' ? 'textarea' : 'text'" @keyup.enter="f.type !== 'textarea' && !saving && submit()" :rows="3" :disabled="locked(f)" :placeholder="f.placeholder" :maxlength="f.maxlength || (f.type === 'textarea' ? 300 : 100)" :show-word-limit="f.type === 'textarea'" clearable />
           <div v-if="f.hint" class="hint">{{ f.hint }}</div>
         </el-form-item>
       </el-form>
@@ -175,6 +176,17 @@ async function load() {
 }
 function reload() { page.current = 1; load() }
 
+/** 表单校验规则：必填的给出「请填写 / 请选择」，数量类必须大于 0，和后端 Biz.dec 保持一致 */
+function rulesOf(f) {
+  if (!f.required) return []
+  const pick = f.type === 'select' || f.type === 'multiselect' || f.type === 'date' || f.type === 'payorg'
+  const rules = [{ required: true, whitespace: true, message: (pick ? '请选择' : '请填写') + f.label, trigger: ['blur', 'change'] }]
+  if (f.type === 'number' && !f.allowZero) {
+    rules.push({ validator: (r, v, cb) => (v !== null && v !== undefined && v !== '' && Number(v) <= 0 ? cb(new Error(f.label + '必须大于 0')) : cb()), trigger: ['blur', 'change'] })
+  }
+  return rules
+}
+
 function openForm(a, row) {
   curAction.value = a; curRow.value = row
   dlg.value = { title: a.form?.title || a.title || a.label, fields: a.form?.fields || a.fields || [], tip: a.form?.tip, okText: a.form?.okText }
@@ -281,6 +293,8 @@ onMounted(() => { loadOpts(props.filters, false); load() })
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .grid .full { grid-column: 1 / -1; }
 .tip { margin: 0 0 12px; color: var(--el-text-color-secondary); font-size: 13px; }
+.req-tip { margin: -6px 0 12px; font-size: 12px; color: var(--el-text-color-secondary); }
+.req-tip span { color: var(--el-color-danger); }
 .hint { font-size: 12px; color: var(--el-text-color-secondary); line-height: 1.4; margin-top: 2px; }
 @media (max-width: 760px) {
   .bar { padding: 10px 12px; gap: 8px; }
