@@ -68,11 +68,11 @@ watch(()=>[props.modelValue,props.messageId,props.url],load)
 onBeforeUnmount(cleanup)
 </script>
 <template>
-  <el-dialog :model-value="modelValue" :title="name" width="min(94vw,980px)" top="5vh" append-to-body destroy-on-close @update:model-value="(v:boolean)=>emit('update:modelValue',v)" @closed="cleanup">
+  <el-dialog :close-on-click-modal="false" :model-value="modelValue" :title="name" width="min(94vw,980px)" top="5vh" append-to-body destroy-on-close @update:model-value="(v:boolean)=>emit('update:modelValue',v)" @closed="cleanup">
     <div v-if="kind==='none'" class="pv-none"><b>该格式暂不支持在线预览</b><span>PowerPoint、OFD、旧版 Word（.doc）和旧版 Excel（.xls）需要下载后用本地软件打开。</span></div>
     <div v-else-if="error" class="pv-none"><b>{{error}}</b></div>
     <div v-else v-loading="loading" class="pv-body">
-      <img v-if="(kind==='image'||kind==='tiff')&&url" :src="url" class="pv-img"/>
+      <img v-if="(kind==='image'||kind==='tiff')&&url" :src="url" class="pv-img" alt="图片预览"/>
       <video v-else-if="kind==='video'&&url" :src="url" controls class="pv-media"></video>
       <audio v-else-if="kind==='audio'&&url" :src="url" controls style="width:100%"></audio>
       <iframe v-else-if="kind==='pdf'&&url" :src="url" class="pv-frame" title="PDF 预览"></iframe>

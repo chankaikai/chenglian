@@ -287,12 +287,12 @@ defineExpose({ save, pdf, html, getContent, setContent, toggleMode, openFind, sh
     <textarea v-if="mode === 'source'" v-model="srcText" class="wd-src" spellcheck="false" @input="emit('dirty')" />
     <div class="wd-stat"><span>字数 {{ stat.words }}</span><span>字符 {{ stat.chars }}</span><span v-if="stat.sel">已选 {{ stat.sel }}</span><span class="r">{{ mode === 'source' ? 'HTML 源码模式' : '可视化编辑' }}</span></div>
 
-    <el-dialog v-model="hfOpen" title="页眉页脚" width="460px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="hfOpen" title="页眉页脚" width="460px" append-to-body>
       <el-form label-width="60px"><el-form-item label="页眉"><el-input v-model="hdr.text" placeholder="例如：澄链供应链 · 内部资料" /></el-form-item><el-form-item label="页脚"><el-input v-model="ftr.text" placeholder="例如：公司名称 / 文件编号" /></el-form-item></el-form>
       <p class="form-tip">导出 Word、PDF、HTML 时会带上；暂不支持页码字段，也无法从已有 docx 读回页眉页脚。</p>
       <template #footer><el-button type="primary" @click="hfOpen = false; emit('dirty')">确定</el-button></template>
     </el-dialog>
-    <el-dialog v-model="helpOpen" title="Word 快捷键" width="560px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="helpOpen" title="Word 快捷键" width="560px" append-to-body>
       <table class="wd-keys">
         <tr v-for="k in KEYS" :key="k[0]"><td>{{ k[0] }}</td><td><kbd v-for="x in k[1].split(' ')" :key="x">{{ x }}</kbd></td></tr>
       </table>

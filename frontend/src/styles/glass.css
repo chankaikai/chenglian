@@ -1,9 +1,9 @@
 :root {
   --brand: #3b82f6;
   --brand-2: #6366f1;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
+  --success: #047857;   /* 以下三色与白字对比度均 >= 4.5:1 */
+  --warning: #b45309;
+  --danger: #dc2626;
   --radius: 16px;
   --text: #0f172a;
   --text-2: rgba(15, 23, 42, 0.62);
@@ -110,3 +110,33 @@ html.lg .el-table tr:hover > td.el-table-fixed-column--left, html.lg .el-table t
 
 /* 点击整行可查看详情的表格 */
 .el-table.clickable .el-table__row { cursor: pointer; }
+
+/* 语义色：文字用色在浅色下取深色版、深色下取浅色版，保证在面板上 >= 4.5:1 */
+html:root { --el-color-success: #047857; --el-color-warning: #b45309; --el-color-danger: #dc2626; }
+html.dark:root { --el-color-success: #34d399; --el-color-warning: #fbbf24; --el-color-danger: #f87171; }
+
+/* 键盘焦点：任何可聚焦元素都要有清晰的焦点环（HIG Accessibility › Vision / Mobility） */
+:focus-visible { outline: 2px solid var(--brand-text, #1d4ed8); outline-offset: 2px; border-radius: 6px; }
+.el-table__row:focus-visible { outline-offset: -2px; }
+
+/* 系统开启「减少动态效果」时，全局关闭动画与过渡，不依赖性能模式 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+
+/* 系统开启「提高对比度」时，面板改为不透明并加实线边框 */
+@media (prefers-contrast: more) {
+  :root { --glass-bg: #ffffff; --glass-border: #1f2937; --text-2: #1f2937; }
+  html.dark:root { --glass-bg: #11141f; --glass-border: #e5e7eb; --text-2: #e5e7eb; }
+  .glass, .el-dialog, .el-drawer, .el-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border: 1px solid var(--glass-border) !important; }
+}
+
+/* 内容层（表格、列表容器）用实底，不做背景模糊：Liquid Glass 只给浮在内容之上的导航和弹层（HIG Materials） */
+:root { --surface: rgba(255, 255, 255, .86); }
+html.dark:root { --surface: rgba(24, 27, 42, .90); }
+.glass.tbl, .glass-table, .glass.box, .glass.pad {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.glass.tbl.glass-hover:hover, .glass.box.glass-hover:hover { transform: none; }

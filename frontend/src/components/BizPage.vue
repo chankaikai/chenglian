@@ -22,8 +22,8 @@
     </div>
 
     <div class="glass tbl">
-      <el-table v-loading="loading" :data="rows" stripe row-key="id" empty-text=" " :row-class-name="() => (detail ? 'clickable' : '')" @row-click="onRow">
-        <el-table-column v-for="c in columns" :key="c.prop" :prop="c.prop" :label="c.label" :width="c.width" :min-width="c.minWidth || 100" show-overflow-tooltip>
+      <el-table v-loading="loading" :data="rows" stripe row-key="id" empty-text=" " :row-class-name="() => (detail ? 'clickable' : '')" v-row-keys="(i) => onRow(rows[i], { label: '' })" @row-click="onRow">
+        <el-table-column v-for="c in columns" :key="c.prop" :prop="c.prop" :label="c.label" :width="c.width" :min-width="c.minWidth || 100" :align="c.align || numAlign(c)" show-overflow-tooltip>
           <template #default="{ row }">
             <el-tag v-if="c.map" :type="tagType(c.map, row[c.prop])" effect="light" round>{{ label(c.map, row[c.prop]) }}</el-tag>
             <el-link v-else-if="c.link && docType" type="primary" @click="openDoc(row)">{{ show(c, row) }}</el-link>
@@ -104,6 +104,7 @@ import DocView from './DocView.vue'
 import PhotoWall from './PhotoWall.vue'
 import PayOrgPicker from './PayOrgPicker.vue'
 import { label, tagType, fmt, money } from '../utils/dict'
+import { vRowKeys } from '../utils/rowKeys'
 import { printDoc } from '../utils/print'
 
 /**
@@ -239,6 +240,8 @@ function onRow(row, column) {
   detailRow.value = row
   detailVisible.value = true
 }
+/** 数量、单价、金额类的列默认右对齐，方便上下比较大小 */
+function numAlign(c) { return !c.map && /(qty|price|amount|total|sum|cost|fee|stock)$/i.test(c.prop || '') ? 'right' : undefined }
 function statusColumn() { return props.columns.find((c) => c.map && /status|状态/i.test(c.prop + c.label)) }
 function printDetail() {
   const r = detailRow.value

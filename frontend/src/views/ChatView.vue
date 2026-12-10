@@ -340,14 +340,14 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
                       <div v-if="m.quote" class="chat-quote"><b>{{m.quote.senderName}}</b>：{{m.quote.text}}</div>
                       <span v-if="m.type==='TEXT'" class="chat-text">{{m.content}}</span>
                       <StickerTile v-else-if="m.type==='STICKER'" :id="m.content" :size="120"/>
-                      <template v-else-if="m.type==='IMAGE'"><img v-if="m.localId" :src="m.preview" class="chat-img"/><ChatImage v-else :message-id="m.id" thumb :name="m.fileName" @open="id=>!selecting&&openImage(id)"/></template>
+                      <template v-else-if="m.type==='IMAGE'"><img v-if="m.localId" :src="m.preview" class="chat-img" alt="图片消息"/><ChatImage v-else :message-id="m.id" thumb :name="m.fileName" @open="id=>!selecting&&openImage(id)"/></template>
                       <div v-else-if="m.type==='FILE'" class="chat-file" @click="openFile(m)"><span class="file-badge" :style="{background:fileBadge(extOf(m.fileName)).color}">{{fileBadge(extOf(m.fileName)).label}}</span><div><div class="chat-file-name">{{m.fileName}}</div><div class="form-tip">{{size(m.fileSize)}}<template v-if="!m.localId&&previewKind(extOf(m.fileName))!=='none'"> · 点击预览</template><template v-else-if="!m.localId&&!canDownload"> · 无下载权限</template></div></div></div>
                       <div v-else-if="m.type==='LOCATION'" class="chat-loc" @click="!m.localId&&!selecting&&viewLocation(m)"><div class="chat-loc-map"><el-icon :size="26" color="#e5484d"><Location/></el-icon></div><div><div class="chat-file-name">{{m.locationName}}</div><div class="form-tip">{{m.address||'点击查看地图'}}</div></div></div>
                       <div v-else-if="m.type==='RECORD'" class="chat-record" @click="openRecord(m)"><b>{{m.recordTitle}}</b><div v-for="(r,k) in (m.record||[]).slice(0,3)" :key="k" class="form-tip chat-record-line">{{r.name}}：{{r.text}}</div><div class="form-tip" style="margin-top:4px">聊天记录 · 共 {{(m.record||[]).length}} 条</div></div>
                     </template>
                   </div>
                   <div class="chat-meta form-tip">
-                    <template v-if="m.localId"><span v-if="m.state==='failed'" style="color:#dd6870">发送失败 <a @click="retry(m)" style="cursor:pointer;color:#536dfe">重试</a></span><span v-else>发送中…</span></template>
+                    <template v-if="m.localId"><span v-if="m.state==='failed'" style="color:#b4232c">发送失败 <a @click="retry(m)" style="cursor:pointer;color:#3f51d6">重试</a></span><span v-else>发送中…</span></template>
                     <template v-else><span>{{fmtTime(m.createdAt)}}</span><span v-if="m.favoriteId" title="已收藏"><el-icon><StarFilled/></el-icon></span></template>
                   </div>
                 </div>
@@ -405,7 +405,7 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
             <ChatImage v-if="f.type==='IMAGE'" :message-id="f.messageId" thumb :name="f.fileName" @open="()=>openFav(f)"/>
             <span v-else-if="f.type==='FILE'" class="file-badge big" :style="{background:fileBadge(f.ext||'').color}">{{fileBadge(f.ext||'').label}}</span>
             <el-icon v-else-if="f.type==='LOCATION'" :size="40" color="#e5484d"><Location/></el-icon>
-            <el-icon v-else-if="f.type==='RECORD'" :size="40" color="#536dfe"><Picture/></el-icon>
+            <el-icon v-else-if="f.type==='RECORD'" :size="40" color="#3f51d6"><Picture/></el-icon>
             <div v-else class="fav-text">{{f.content}}</div>
           </div>
           <div class="fav-info">
@@ -435,7 +435,7 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
       </div>
     </Teleport>
 
-    <el-dialog v-model="profileOpen" title="名片" width="400px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="profileOpen" title="名片" width="400px" append-to-body>
       <div class="card-head"><el-avatar :size="64" class="avatar-gradient">{{String(profile.name||'?').slice(0,1)}}</el-avatar><div><b style="font-size:18px">{{profile.name}}</b><div class="form-tip">{{profile.jobTitle||'未填写职位'}}</div></div></div>
       <el-descriptions :column="1" border>
         <el-descriptions-item label="个人 ID">{{profile.publicId||'—'}}</el-descriptions-item>
@@ -446,8 +446,8 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
       <template #footer><el-button v-if="canSend&&profile.id!==auth.user?.id" type="primary" @click="chatWith(profile.id)">发消息</el-button></template>
     </el-dialog>
     <el-dialog v-model="previewOpen" width="min(92vw,900px)" title="图片预览" append-to-body><div style="text-align:center"><img :src="preview" style="max-width:100%;max-height:70vh"/></div></el-dialog>
-    <el-dialog v-model="annPopup" title="群公告" width="420px" append-to-body><div style="white-space:pre-wrap;line-height:1.8">{{info?.announcement}}</div><div v-if="info?.announcementBy" class="form-tip" style="margin-top:10px">{{info.announcementBy}} · {{fmtDate(info.announcementAt)}}</div><template #footer><el-button type="primary" @click="annSeen">我知道了</el-button></template></el-dialog>
-    <el-dialog v-model="recordOpen" :title="recordData.title" width="460px" append-to-body><div class="record-list"><div v-for="(r,k) in recordData.items" :key="k" class="record-item"><b>{{r.name}}</b><span class="form-tip"> {{r.time}}</span><div style="white-space:pre-wrap">{{r.text}}</div></div></div></el-dialog>
+    <el-dialog :close-on-click-modal="false" v-model="annPopup" title="群公告" width="420px" append-to-body><div style="white-space:pre-wrap;line-height:1.8">{{info?.announcement}}</div><div v-if="info?.announcementBy" class="form-tip" style="margin-top:10px">{{info.announcementBy}} · {{fmtDate(info.announcementAt)}}</div><template #footer><el-button type="primary" @click="annSeen">我知道了</el-button></template></el-dialog>
+    <el-dialog :close-on-click-modal="false" v-model="recordOpen" :title="recordData.title" width="460px" append-to-body><div class="record-list"><div v-for="(r,k) in recordData.items" :key="k" class="record-item"><b>{{r.name}}</b><span class="form-tip"> {{r.time}}</span><div style="white-space:pre-wrap">{{r.text}}</div></div></div></el-dialog>
     <FilePreview v-model="pv.open" :message-id="pv.id" :name="pv.name" :can-download="canDownload" @download="download({id:pv.id,fileName:pv.name})"/>
     <MapDialog v-model="pickOpen" mode="pick" @confirm="sendLocation"/>
     <MapDialog v-model="viewOpen" mode="view" :lat="viewLoc.lat" :lng="viewLoc.lng" :name="viewLoc.name" :address="viewLoc.address"/>
@@ -467,15 +467,15 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
 .chat-conv-last{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-main{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;position:relative;overflow:hidden}
 .chat-head,.chat-readonly{flex:none}.chat-head{padding:8px 12px 8px 18px;border-bottom:1px solid rgba(124,145,194,.16);display:flex;align-items:center;gap:6px}
-.chat-pill{border:1px solid rgba(83,109,254,.35)!important;background:rgba(255,255,255,.85)!important;color:#536dfe!important;font-weight:600;padding:6px 14px!important;box-shadow:0 2px 8px rgba(83,109,254,.12)}.chat-pill:hover{background:#eef1ff!important}.chat-pill.primary{background:linear-gradient(100deg,#6b7cff,#8f6bf5)!important;color:#fff!important;border-color:transparent!important}.chat-pill.primary:hover{filter:brightness(1.06)}
+.chat-pill{border:1px solid rgba(83,109,254,.35)!important;background:rgba(255,255,255,.85)!important;color:#3f51d6!important;font-weight:600;padding:6px 14px!important;box-shadow:0 2px 8px rgba(83,109,254,.12)}.chat-pill:hover{background:#eef1ff!important}.chat-pill.primary{background:linear-gradient(100deg,#6b7cff,#8f6bf5)!important;color:#fff!important;border-color:transparent!important}.chat-pill.primary:hover{filter:brightness(1.06)}
 .chat-ann{flex:none;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 18px;background:#fff8e6;color:#8a5a12;font-size:12px;cursor:pointer}.chat-ann span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-readonly{padding:8px 18px;background:#fff4df;color:#a8691a;font-size:12px}
 .chat-list{flex:1 1 0;min-height:60px;overflow:auto;padding:14px 18px}
-.chat-time{text-align:center;color:#a0a9bd;font-size:11px;margin:12px 0 8px}.chat-sys{text-align:center;color:#a0a9bd;font-size:11px;margin:8px 0}
+.chat-time{text-align:center;color:#6b7488;font-size:11px;margin:12px 0 8px}.chat-sys{text-align:center;color:#6b7488;font-size:11px;margin:8px 0}
 .chat-row.flash{background:rgba(255,200,0,.28);border-radius:10px;transition:background .4s}.at-list{max-height:260px;overflow:auto}.at-item{padding:6px 10px;cursor:pointer;border-radius:6px;font-size:13px}.at-item:hover{background:rgba(83,109,254,.1)}.chat-row{display:flex;gap:8px;margin:10px 0;align-items:flex-start}.chat-row.mine{flex-direction:row-reverse}.chat-row.selecting{cursor:pointer}.chat-row.picked{background:rgba(83,109,254,.07);border-radius:10px}
 .chat-check{align-self:center}.chat-avatar{cursor:pointer;flex:none}
 .chat-body{max-width:68%;display:flex;flex-direction:column}.chat-row.mine .chat-body{align-items:flex-end}
-.chat-name{font-size:11px;color:#8a95ad;margin-bottom:3px}
+.chat-name{font-size:11px;color:#6b7488;margin-bottom:3px}
 .chat-bubble{background:#D6EBFF;border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.6;word-break:break-word;color:#18233f;user-select:text;-webkit-touch-callout:none}
 .chat-bubble.mine{background:#F2F3F5}.chat-bubble.gray{background:transparent;padding:4px 0}
 .chat-quote{border-left:3px solid #9aa9dd;background:rgba(255,255,255,.55);padding:3px 8px;margin-bottom:6px;border-radius:4px;font-size:12px;color:#6a7694;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}
@@ -485,13 +485,13 @@ onBeforeUnmount(()=>{if(timer)clearInterval(timer);flushDraft();if(preview.value
 .file-badge{width:36px;height:42px;border-radius:6px;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;flex:none}.file-badge.big{width:64px;height:76px;font-size:16px;border-radius:10px}
 .chat-loc-map{width:46px;height:46px;border-radius:8px;background:linear-gradient(135deg,#dff3e4,#cfe3ff);display:grid;place-items:center;flex:none}
 .chat-record{cursor:pointer;min-width:200px;max-width:280px}.chat-record-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-meta{display:flex;gap:10px;margin-top:3px;align-items:center}.chat-meta a{cursor:pointer;color:#536dfe;display:inline-flex;align-items:center;gap:2px}
-.chat-new{position:absolute;right:24px;bottom:150px;background:#536dfe;color:#fff;border-radius:16px;padding:5px 12px;font-size:12px;cursor:pointer;box-shadow:0 6px 16px #536dfe44}
+.chat-meta{display:flex;gap:10px;margin-top:3px;align-items:center}.chat-meta a{cursor:pointer;color:#3f51d6;display:inline-flex;align-items:center;gap:2px}
+.chat-new{position:absolute;right:24px;bottom:150px;background:#3f51d6;color:#fff;border-radius:16px;padding:5px 12px;font-size:12px;cursor:pointer;box-shadow:0 6px 16px #3f51d644}
 .chat-input,.chat-select-bar{flex:none;background:rgba(255,255,255,.92);border-top:1px solid rgba(124,145,194,.16);padding:8px 14px 12px}.chat-select-bar{display:flex;align-items:center;gap:8px;padding:12px 18px}
 .chat-tools{display:flex;align-items:center;gap:4px;margin-bottom:4px;flex-wrap:wrap}.chat-tools .form-tip{margin-left:6px}
 .chat-quote-bar{display:flex;justify-content:space-between;gap:10px;background:#f1f4fb;border-radius:8px;padding:5px 10px;margin-bottom:6px;font-size:12px;color:#5a6785}.chat-quote-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-box{display:flex;gap:10px;align-items:flex-end}.chat-box .el-textarea{flex:1}
-.chat-drop{position:absolute;inset:0;background:rgba(83,109,254,.12);border:2px dashed #536dfe;display:grid;place-items:center;font-size:16px;color:#536dfe;pointer-events:none}
+.chat-drop{position:absolute;inset:0;background:rgba(83,109,254,.12);border:2px dashed #3f51d6;display:grid;place-items:center;font-size:16px;color:#3f51d6;pointer-events:none}
 .emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;font-size:20px;text-align:center}.emoji-grid span{cursor:pointer;border-radius:6px;padding:2px}.emoji-grid span:hover{background:#eef1ff}.emoji-scroll{max-height:200px;overflow:auto}.emoji-cats{display:flex;gap:4px;margin-bottom:6px}.emoji-cats span{cursor:pointer;font-size:18px;padding:2px 7px;border-radius:8px}.emoji-cats span.on{background:#e6ebff}.sticker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-height:230px;overflow:auto}.sticker-cell{cursor:pointer;transition:transform .15s}.sticker-cell:hover{transform:scale(1.06)}.pick-tabs .el-tabs__header{margin-bottom:6px}
 .ctx-menu{position:fixed;z-index:4000;background:#2b3248;color:#fff;border-radius:12px;padding:8px;display:grid;grid-template-columns:repeat(4,56px);gap:2px;box-shadow:0 14px 36px rgba(20,28,60,.35)}
 .ctx-item{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:7px 0;border-radius:8px;cursor:pointer}.ctx-item span{font-size:17px}.ctx-item:hover{background:rgba(255,255,255,.14)}.ctx-item.danger{color:#ff9b9b}

@@ -37,7 +37,7 @@ defineExpose({ open })
 </script>
 
 <template>
-  <el-dialog append-to-body v-model="visible" :title="target ? '分享「' + target.name + '」' : '我的分享'" width="640px">
+  <el-dialog :close-on-click-modal="false" append-to-body v-model="visible" :title="target ? '分享「' + target.name + '」' : '我的分享'" width="640px">
     <template v-if="target">
       <div v-if="!created">
         <el-form label-width="90px">

@@ -21,6 +21,20 @@ function mix(hex, to, r) {
   return '#' + a.map((v, i) => Math.round(v * (1 - r) + b[i] * r).toString(16).padStart(2, '0')).join('')
 }
 
+/** 相对亮度与对比度（WCAG），用来保证按钮白字、链接文字在任何主题色下都达到 4.5:1 */
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+function lum(hex) {
+  const [r, g, b] = hexRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+/** 把 hex 朝 toward 方向一点点混合，直到与 against 的对比度 >= min */
+function ensure(hex, against, min, toward) {
+  let c = hex
+  for (let i = 1; i <= 20 && contrast(c, against) < min; i++) c = mix(hex, toward, i * 0.05)
+  return c
+}
+
 /** 把主题写到页面：深浅模式、主色/辅色、背景渐变，同时覆盖 Element Plus 的主色。 */
 export function applyTheme(t = theme) {
   const root = document.documentElement
@@ -29,7 +43,11 @@ export function applyTheme(t = theme) {
   s.setProperty('--brand', t.brand)
   s.setProperty('--brand-2', t.brand2)
   s.setProperty('--page-bg', `linear-gradient(135deg, ${t.bg[0]} 0%, ${t.bg[1]} 45%, ${t.bg[2]} 100%)`)
-  s.setProperty('--el-color-primary', t.brand)
+  const dark = t.mode === 'dark'
+  s.setProperty('--brand-strong', ensure(t.brand, '#ffffff', 4.5, '#000000'))                       // 按钮底色：白字 >= 4.5:1
+  const text = dark ? ensure(t.brand, '#12162a', 4.5, '#ffffff') : ensure(t.brand, '#f7f9ff', 4.5, '#000000')
+  s.setProperty('--brand-text', text)                                                                // 文字/链接色：在面板上 >= 4.5:1
+  s.setProperty('--el-color-primary', text)
   s.setProperty('--el-color-primary-dark-2', mix(t.brand, '#000000', 0.2))
   ;[3, 5, 7, 8, 9].forEach((n) => s.setProperty(`--el-color-primary-light-${n}`, mix(t.brand, t.mode === 'dark' ? '#000000' : '#ffffff', n / 10)))
 }
@@ -45,7 +63,9 @@ export function loadLocal() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null')
     if (v && v.brand && v.bg?.length === 3) { Object.assign(theme, v); applyTheme(); return }
-    if (localStorage.getItem('theme') === 'dark') Object.assign(theme, PRESETS[1])
+    const saved = localStorage.getItem('theme')
+    if (saved === 'dark') Object.assign(theme, PRESETS[1])
+    else if (!saved && window.matchMedia?.('(prefers-color-scheme: dark)').matches) Object.assign(theme, PRESETS[1])   // 没选过主题时跟随系统深色模式
   } catch { /* ignore */ }
   applyTheme()
 }

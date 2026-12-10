@@ -8,7 +8,7 @@
       <el-button v-if="canEdit" type="primary" :icon="Plus" @click="openCreate">新增角色</el-button>
     </div>
     <div class="glass tbl">
-      <el-table v-loading="loading" :data="rows" stripe class="clickable" @row-click="onRow">
+      <el-table v-loading="loading" :data="rows" stripe class="clickable" v-row-keys="(i) => onRow(rows[i], null, null)" @row-click="onRow">
         <el-table-column prop="name" label="角色名称" width="160">
           <template #default="{ row }">{{ row.name }}<el-tag v-if="row.custom === 1" size="small" type="warning" style="margin-left: 6px">自定义</el-tag></template>
         </el-table-column>
@@ -36,7 +36,7 @@
 
     <RowDetail v-model="detailOn" title="角色信息" :no="detail.code" :status-text="detail.status === 1 ? '启用' : '停用'" :fields="detailFields" />
 
-    <el-dialog v-model="visible" :title="form.id ? '编辑角色 · ' + form.name : '新增角色'" width="520px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="visible" :title="form.id ? '编辑角色 · ' + form.name : '新增角色'" width="520px" append-to-body>
       <el-form :model="form" label-position="top">
         <el-form-item v-if="!form.id || form.custom === 1" label="角色名称"><el-input v-model="form.name" maxlength="30" /></el-form-item>
         <el-form-item v-if="!form.id" label="权限模板（沿用哪个内置角色的操作权限）">
@@ -67,6 +67,7 @@ import { Plus } from '@element-plus/icons-vue'
 import { useAuth } from '../../stores/auth'
 import http from '../../api/http'
 import RowDetail from '../../components/RowDetail.vue'
+import { vRowKeys } from '../../utils/rowKeys'
 import { isPlainRowClick } from '../../utils/rowClick'
 
 const auth = useAuth()

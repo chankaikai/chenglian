@@ -58,7 +58,7 @@
       </div>
     </div>
 
-    <el-dialog v-model="tfVisible" title="转交审批" width="440px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="tfVisible" title="转交审批" width="440px" append-to-body>
       <p style="margin-top: 0">把「{{ tfRow?.docName }} {{ tfRow?.docNo }}」的节点「{{ tfRow?.nodeName }}」交给同岗位的同事处理（出差、请假、回避时使用）。</p>
       <el-select v-model="tfTo" placeholder="选择同事" style="width: 100%" :no-data-text="'没有其他同岗位的同事，请联系管理员'">
         <el-option v-for="c in tfList" :key="c.username" :label="c.username" :value="c.username" />

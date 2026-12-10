@@ -1,7 +1,7 @@
 <template>
   <div>
     <h2 class="page-title">用户管理</h2>
-    <p class="page-sub">创建账号、分配角色、重置密码。新用户默认密码 Chenglian@123。离职或开除的人员可「删除」，释放账号和证件信息</p>
+    <p class="page-sub">创建账号、分配角色、重置密码。新用户使用系统初始密码，首次登录必须修改。离职或开除的人员可「删除」，释放账号和证件信息</p>
     <div class="glass bar">
       <el-input v-model="keyword" placeholder="输入账号或姓名" clearable style="width: 260px" @keyup.enter="reload" @clear="reload" />
       <el-button @click="reload">查询</el-button>
@@ -19,7 +19,7 @@
       <el-button type="primary" :icon="Plus" @click="openCreate">新建用户</el-button>
     </div>
     <div class="glass tbl">
-      <el-table v-loading="loading" :data="rows" stripe class="clickable" @selection-change="(v) => (sel = v)" @row-click="onRow">
+      <el-table v-loading="loading" :data="rows" stripe class="clickable" v-row-keys="(i) => onRow(rows[i], null, null)" @selection-change="(v) => (sel = v)" @row-click="onRow">
         <el-table-column type="selection" width="44" />
         <el-table-column prop="username" label="个人ID" min-width="190" show-overflow-tooltip />
         <el-table-column prop="empNo" label="工号" width="150" />
@@ -86,6 +86,7 @@ import { autoRefresh } from '../../utils/autoRefresh'
 import ExportButton from '../../components/ExportButton.vue'
 import ImportDialog from '../../components/ImportDialog.vue'
 import RowDetail from '../../components/RowDetail.vue'
+import { vRowKeys } from '../../utils/rowKeys'
 import { isPlainRowClick } from '../../utils/rowClick'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

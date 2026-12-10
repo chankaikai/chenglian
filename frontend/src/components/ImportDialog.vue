@@ -116,6 +116,6 @@ html.dark .card { background: rgba(255, 255, 255, .04); }
 .stat { text-align: center; padding: 10px 6px; border-radius: 12px; background: rgba(127, 127, 127, .08); }
 .stat b { display: block; font-size: 24px; line-height: 1.2; }
 .stat span { font-size: 12px; color: var(--text-2); }
-.stat.ok b { color: var(--success); } .stat.up2 b { color: var(--brand); } .stat.bad b { color: var(--danger); }
+.stat.ok b { color: var(--el-color-success); } .stat.up2 b { color: var(--brand); } .stat.bad b { color: var(--el-color-danger); }
 .ftool { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 </style>

@@ -32,7 +32,7 @@ const tree=computed(()=>{
 })
 </script>
 <template>
-  <el-dialog :model-value="modelValue" :title="title" width="420px" append-to-body @update:model-value="(v:boolean)=>emit('update:modelValue',v)">
+  <el-dialog :close-on-click-modal="false" :model-value="modelValue" :title="title" width="420px" append-to-body @update:model-value="(v:boolean)=>emit('update:modelValue',v)">
     <el-radio-group v-if="!fixedSpace" v-model="space" size="small" style="margin-bottom:8px" @change="switchSpace"><el-radio-button value="PERSONAL">我的云盘</el-radio-button><el-radio-button value="DEPT">部门空间</el-radio-button></el-radio-group>
     <div v-loading="loading" class="cs-tree"><el-tree :key="space+(current??0)" :data="tree" node-key="id" default-expand-all highlight-current :current-node-key="current??0" :expand-on-click-node="false" @node-click="(d:any)=>current=d.id===0?null:d.id"/></div>
     <template #footer><el-button style="float:left" @click="mkdir">＋ 新建文件夹</el-button><el-button @click="emit('update:modelValue',false)">取消</el-button><el-button type="primary" @click="emit('confirm',current,spaceOf())">{{confirmText||'确定'}}</el-button></template>

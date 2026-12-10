@@ -170,7 +170,7 @@ async function leave() {
       <MarkdownEditor v-else-if="mdLike" ref="ed" :initial="info.data" :readonly="readonly" :name="info.name" @dirty="onDocDirty" />
       <TextEditor v-else ref="ed" :initial="info.data" :readonly="readonly" :name="info.name" :ext="info.ext" @dirty="onDocDirty" />
     </div>
-    <el-dialog append-to-body v-model="mailDlg" title="通过站内信发送共享链接" width="460px">
+    <el-dialog :close-on-click-modal="false" append-to-body v-model="mailDlg" title="通过站内信发送共享链接" width="460px">
       <el-select v-model="picked" multiple filterable placeholder="选择收件人" style="width:100%">
         <el-option v-for="u in users" :key="u.id || u.userId" :label="(u.realName || u.name) + (u.deptName ? '（' + u.deptName + '）' : '')" :value="u.id || u.userId" />
       </el-select>

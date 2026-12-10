@@ -38,6 +38,6 @@ const color = (s) => ({ APPROVED: 'success', REJECTED: 'danger', PENDING: 'warni
 .empty-tip { color: var(--text-2); padding: 8px 0; }
 .round { font-size: 12px; color: var(--text-2); margin: 8px 0; }
 .node { display: flex; gap: 8px; align-items: center; }
-.reason { font-size: 12px; color: var(--warning); margin-top: 2px; }
+.reason { font-size: 12px; color: var(--el-color-warning); margin-top: 2px; }
 .who { color: var(--text-2); margin-top: 2px; }
 </style>

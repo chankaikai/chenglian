@@ -96,7 +96,7 @@ async function saveDownload() { download(blob.value, meta.value.name) }
         <el-button v-else @click="saveDownload">下载</el-button>
       </div>
     </div>
-    <el-dialog v-model="helpOpen" :title="kind === 'sheet' ? '表格快捷键' : kind === 'ppt' ? '演示文稿快捷键' : '快捷键'" width="520px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="helpOpen" :title="kind === 'sheet' ? '表格快捷键' : kind === 'ppt' ? '演示文稿快捷键' : '快捷键'" width="520px" append-to-body>
       <table class="wd-keys"><tr v-for="k in helpKeys" :key="k[0]"><td>{{ k[0] }}</td><td><kbd v-for="x in k[1].split(' ')" :key="x">{{ x }}</kbd></td></tr></table>
       <p class="form-tip">Mac 上 Ctrl 对应 ⌘ Command</p>
     </el-dialog>
@@ -108,7 +108,7 @@ async function saveDownload() { download(blob.value, meta.value.name) }
       <ImageEditor v-else-if="kind === 'image'" ref="ed" :blob="blob" :name="meta.name" :ext="meta.ext" @save="persist" @dirty="dirty = true" />
       <PptEditor v-else-if="kind === 'ppt'" ref="ed" :blob="blob" :name="meta.name" @save="persist" @dirty="dirty = true" />
       <iframe v-else-if="kind === 'pdf'" :src="viewUrl" class="ne-frame" />
-      <div v-else-if="kind === 'svg'" class="ne-center"><img :src="viewUrl" style="max-width:100%;max-height:100%" /></div>
+      <div v-else-if="kind === 'svg'" class="ne-center"><img :src="viewUrl" alt="SVG 预览" style="max-width:100%;max-height:100%" /></div>
       <pre v-else-if="kind === 'odt'" class="ne-odt">{{ odtText || '（没有读取到文字内容）' }}</pre>
       <div v-else class="empty-state"><b>暂不支持在线预览 .{{ meta.ext }}</b><span>请下载后用本地软件打开</span><el-button type="primary" @click="saveDownload">下载文件</el-button></div>
     </div>

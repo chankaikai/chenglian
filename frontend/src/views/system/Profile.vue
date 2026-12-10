@@ -82,7 +82,7 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="vd.open" title="验证身份后查看" width="380px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="vd.open" title="验证身份后查看" width="380px" append-to-body>
       <el-form label-position="top" @submit.prevent="verify">
         <el-form-item label="当前账号密码"><el-input v-model="vd.password" type="password" show-password @keyup.enter="verify" /></el-form-item>
         <el-form-item v-if="p.twofaEnabled" label="验证器中的 6 位验证码"><el-input v-model="vd.code" maxlength="6" @keyup.enter="verify" /></el-form-item>

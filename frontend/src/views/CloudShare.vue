@@ -74,7 +74,7 @@ async function doSave() {
         </el-table>
       </template>
     </template>
-    <el-dialog append-to-body v-model="dlg" title="保存到我的云上云" width="420px">
+    <el-dialog :close-on-click-modal="false" append-to-body v-model="dlg" title="保存到我的云上云" width="420px">
       <el-select v-model="dest" clearable placeholder="全部文件（根目录）" style="width:100%"><el-option v-for="f in folders" :key="f.id" :label="f.name" :value="f.id" /></el-select>
       <template #footer><el-button @click="dlg = false">取消</el-button><el-button type="primary" :loading="saving" @click="doSave">保存</el-button></template>
     </el-dialog>

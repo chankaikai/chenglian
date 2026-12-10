@@ -26,19 +26,19 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="nameDlg.open" :title="nameDlg.title" width="400px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="nameDlg.open" :title="nameDlg.title" width="400px" append-to-body>
       <el-form label-position="top"><el-form-item label="部门名称"><el-input v-model="nameDlg.name" maxlength="30" @keyup.enter="saveName" /></el-form-item></el-form>
       <template #footer><el-button @click="nameDlg.open = false">取消</el-button><el-button type="primary" @click="saveName">保存</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="moveDlg.open" :title="'移动部门 · ' + moveDlg.name" width="400px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="moveDlg.open" :title="'移动部门 · ' + moveDlg.name" width="400px" append-to-body>
       <el-form label-position="top"><el-form-item label="新的上级部门">
         <el-select v-model="moveDlg.parentId" style="width: 100%"><el-option :value="0" label="（顶级）" /><el-option v-for="d in moveTargets" :key="d.id" :label="d.name" :value="d.id" /></el-select>
       </el-form-item></el-form>
       <template #footer><el-button @click="moveDlg.open = false">取消</el-button><el-button type="primary" @click="saveMove">移动</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="memDlg.open" :title="'成员 · ' + memDlg.name" width="640px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="memDlg.open" :title="'成员 · ' + memDlg.name" width="640px" append-to-body>
       <div class="bar">
         <span class="muted">勾选成员后选择新部门：</span>
         <el-select v-model="memDlg.to" placeholder="目标部门" style="width: 200px" filterable><el-option v-for="d in flat.filter((x) => x.status === 1 && x.id !== memDlg.id)" :key="d.id" :label="d.name" :value="d.id" /></el-select>

@@ -13,7 +13,7 @@
         <!-- 数据概览：一排大数字 -->
         <section v-if="w.type === 'kpi'" class="w12 hero">
           <div class="ring glass">
-            <svg viewBox="0 0 120 120" class="donut">
+            <svg viewBox="0 0 120 120" class="donut" role="img" :aria-label="`待处理事项共 ${totalOpen} 项：` + arcs.map((a) => `${a.n} ${a.v}`).join('、')">
               <circle cx="60" cy="60" r="46" class="trk" />
               <circle v-for="(a, i) in arcs" :key="i" cx="60" cy="60" r="46" class="seg" :stroke="a.c" :stroke-dasharray="a.d" :stroke-dashoffset="a.o" />
               <text x="60" y="58" text-anchor="middle" class="tn">{{ totalOpen }}</text>
@@ -24,10 +24,10 @@
             </ul>
           </div>
           <div class="kpis">
-            <div v-for="k in kpis" :key="k.label" class="kpi glass glass-hover" :class="k.cls" @click="$router.push(k.to)">
+            <div v-for="k in kpis" :key="k.label" class="kpi glass glass-hover" :class="k.cls" role="link" tabindex="0" :aria-label="`${k.label}：${k.value}`" @click="$router.push(k.to)" @keydown.enter="$router.push(k.to)">
               <span class="ki"><el-icon><component :is="k.icon" /></el-icon></span>
               <div class="kv"><b>{{ k.value }}</b><small>{{ k.label }}</small></div>
-              <svg class="wave" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 22 C15 8 25 28 40 16 S70 4 100 14 V30 H0Z" /></svg>
+              <svg class="wave" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22 C15 8 25 28 40 16 S70 4 100 14 V30 H0Z" /></svg>
             </div>
           </div>
         </section>

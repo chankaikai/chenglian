@@ -50,12 +50,12 @@
     <section class="main">
       <header class="top glass">
         <div class="left">
-          <el-button text circle @click="toggleSide"><el-icon><Fold v-if="isMobile ? mobileOpen : !collapsed" /><Expand v-else /></el-icon></el-button>
+          <el-button text circle :aria-label="collapsed ? '展开菜单' : '收起菜单'" @click="toggleSide"><el-icon><Fold v-if="isMobile ? mobileOpen : !collapsed" /><Expand v-else /></el-icon></el-button>
           <span class="crumb">{{ t($route.meta.title) }}</span>
         </div>
         <div class="right">
           <el-badge :value="unread" :hidden="unread === 0" :max="99" class="bell">
-            <el-button text circle @click="router.push('/messages')"><el-icon><Bell /></el-icon></el-button>
+            <el-button text circle :aria-label="unread ? `站内信，${unread} 条未读` : '站内信'" @click="router.push('/messages')"><el-icon><Bell /></el-icon></el-button>
           </el-badge>
           <el-dropdown v-if="!isMobile" trigger="click" @command="setDensity">
             <el-tooltip content="表格密度：紧凑可以一屏看到更多行" placement="bottom"><el-button text circle><el-icon><Grid /></el-icon></el-button></el-tooltip>
@@ -67,7 +67,7 @@
           <el-tooltip v-if="!isMobile" content="打印当前页面（Ctrl+P）" placement="bottom"><el-button text circle @click="printPage"><el-icon><Printer /></el-icon></el-button></el-tooltip>
           <LangSelect v-if="!isMobile" />
           <el-dropdown v-if="isMobile" trigger="click" @command="c => c === 'lite' ? setLite(!lite) : setCards(!cards)">
-            <el-button text circle><el-icon><MoreFilled /></el-icon></el-button>
+            <el-button text circle aria-label="更多设置"><el-icon><MoreFilled /></el-icon></el-button>
             <template #dropdown><el-dropdown-menu><el-dropdown-item command="cards">{{ cards ? '表格：改为横向滑动' : '表格：改为卡片显示' }}</el-dropdown-item><el-dropdown-item command="lite">{{ lite ? '关闭性能模式' : '开启性能模式（更流畅）' }}</el-dropdown-item></el-dropdown-menu></template>
           </el-dropdown>
           <el-switch v-model="dark" inline-prompt :active-icon="Moon" :inactive-icon="Sunny" @change="applyTheme" />
@@ -107,10 +107,10 @@
       <template #footer><el-button type="primary" :loading="infoSaving" @click="saveInfo">保存并进入系统</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="pwdVisible" :title="t('修改密码')" width="400px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="pwdVisible" :title="t('修改密码')" width="400px" append-to-body>
       <el-form :model="pwd" label-position="top">
-        <el-form-item :label="t('原密码')"><el-input v-model="pwd.oldPassword" type="password" show-password /></el-form-item>
-        <el-form-item :label="t('新密码（至少 8 位）')"><el-input v-model="pwd.newPassword" type="password" show-password /></el-form-item>
+        <el-form-item :label="t('原密码')"><el-input v-model="pwd.oldPassword" type="password" show-password autocomplete="current-password" /></el-form-item>
+        <el-form-item :label="t('新密码（至少 8 位）')"><el-input v-model="pwd.newPassword" type="password" show-password autocomplete="new-password" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="pwdVisible = false">{{ t('取消') }}</el-button>

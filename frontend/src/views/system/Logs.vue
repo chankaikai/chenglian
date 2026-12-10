@@ -27,7 +27,7 @@
         </el-table>
       </template>
       <template v-else>
-      <el-table v-loading="loading" :data="rows" stripe class="clickable" @row-click="onRow">
+      <el-table v-loading="loading" :data="rows" stripe class="clickable" v-row-keys="(i) => onRow(rows[i], null, null)" @row-click="onRow">
         <el-table-column prop="createdAt" label="时间" width="180" />
         <el-table-column prop="username" label="账号" width="130" />
         <template v-if="tab === 'login'">
@@ -58,6 +58,7 @@
 import { autoRefresh } from '../../utils/autoRefresh'
 import ExportButton from '../../components/ExportButton.vue'
 import RowDetail from '../../components/RowDetail.vue'
+import { vRowKeys } from '../../utils/rowKeys'
 import { isPlainRowClick } from '../../utils/rowClick'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

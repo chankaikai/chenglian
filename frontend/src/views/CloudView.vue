@@ -160,7 +160,7 @@ onMounted(load)
 
     <FilePreview v-model="pv.open" :message-id="pv.id" :name="pv.name" :url="pv.url" :can-download="true" @download="download({id:pv.id,name:pv.name})"/>
     <CloudSaveDialog v-model="picker.open" :fixed-space="space" :title="picker.mode==='move'?'移动到':'复制到'" confirm-text="选择此位置" :exclude-ids="picker.items.filter(x=>x.isFolder).map(x=>x.id)" @confirm="doPick"/>
-    <el-dialog append-to-body v-model="qDialog" title="调整云上云容量" width="380px"><p style="margin-top:0">{{qUser.realName||qUser.username}}　已用 {{gb(qUser.used)}}</p><el-input-number v-model="qGb" :min="0.1" :max="1024" :step="1" :precision="2"/> GB<template #footer><el-button @click="qDialog=false">取消</el-button><el-button type="primary" @click="saveQuota">保存</el-button></template></el-dialog>
+    <el-dialog :close-on-click-modal="false" append-to-body v-model="qDialog" title="调整云上云容量" width="380px"><p style="margin-top:0">{{qUser.realName||qUser.username}}　已用 {{gb(qUser.used)}}</p><el-input-number v-model="qGb" :min="0.1" :max="1024" :step="1" :precision="2"/> GB<template #footer><el-button @click="qDialog=false">取消</el-button><el-button type="primary" @click="saveQuota">保存</el-button></template></el-dialog>
   </div>
 </template>
 <style>

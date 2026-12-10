@@ -169,7 +169,7 @@ defineExpose({ save, pdf, getContent, setContent, toggleMode: cycle, showHelp: (
     </div>
     <div class="wd-stat"><span>{{ stat }}</span><span class="r">{{ { source: '源码模式', split: '分栏预览', visual: '可视化编辑' }[mode] }}</span></div>
 
-    <el-dialog v-model="helpOpen" title="Markdown 快捷键" width="560px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="helpOpen" title="Markdown 快捷键" width="560px" append-to-body>
       <table class="wd-keys"><tr v-for="k in KEYS" :key="k[0]"><td>{{ k[0] }}</td><td><kbd v-for="x in k[1].split(' ')" :key="x">{{ x }}</kbd></td></tr></table>
       <p class="form-tip">Mac 上 Ctrl 对应 ⌘ Command。可视化模式下改动后切回源码，会由系统重新生成 Markdown，个别写法（如任务列表勾选框）可能被规整。</p>
     </el-dialog>

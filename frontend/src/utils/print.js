@@ -27,7 +27,7 @@ export function printDoc(opts) {
     th{background:#f2f2f2;font-weight:600;white-space:nowrap} .info th{width:16%} .info td{width:34%}
     .sign{display:flex;gap:40px;margin-top:36px} .sign div{flex:1;border-top:1px solid #333;padding-top:6px;color:#555}
     .foot{margin-top:18px;color:#777;font-size:11px}
-    @media print{body{margin:10mm}.noprint{display:none}}
+    @page{size:A4;margin:10mm}@media print{body{margin:0}.noprint{display:none}thead{display:table-header-group}tr{break-inside:avoid}.sign{break-inside:avoid}}
   </style></head><body>
   <h1>澄链 SUPPLY·FLOW　${esc(opts.title)}</h1>
   <div class="sub"><span>单号：<b>${esc(opts.no)}</b>　状态：${esc(opts.statusText)}</span><span>打印时间：${esc(now)}</span></div>

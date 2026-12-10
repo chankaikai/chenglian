@@ -88,16 +88,17 @@
         <el-alert v-if="notice" :title="notice" type="warning" show-icon :closable="false" style="margin-bottom:14px" />
         <el-form @submit.prevent="submit">
           <el-form-item>
-            <el-input v-model="form.username" size="large" :placeholder="t('个人ID / 工号 / 手机号 / 身份证号')" clearable :prefix-icon="User" />
+            <el-input v-model="form.username" size="large" :placeholder="t('个人ID、工号、手机号或身份证号')" :aria-label="t('账号')" autocomplete="username" clearable :prefix-icon="User" />
           </el-form-item>
           <el-form-item>
-            <el-input v-model="form.password" size="large" type="password" show-password :placeholder="t('密码')"
+            <el-input v-model="form.password" size="large" type="password" show-password :placeholder="t('密码')" :aria-label="t('密码')" autocomplete="current-password"
                       :prefix-icon="Lock" @keyup.enter="submit" />
           </el-form-item>
           <div v-if="error" class="err">{{ error }}</div>
           <el-checkbox v-model="remember">{{ t('记住账号') }}</el-checkbox>
           <el-checkbox v-model="stay" :title="t('仅在自己的设备上勾选；管理员等高权限账号不适用')">{{ t('7 天内免登录') }}</el-checkbox>
           <el-button type="primary" size="large" class="btn" :loading="loading" @click="submit">{{ t('登 录') }}</el-button>
+          <div class="forgot">{{ t('忘记密码？请联系系统管理员重置') }}</div>
         </el-form>
 
         <div v-if="demo.enabled && demo.accounts.length" class="demo">
@@ -136,7 +137,7 @@
         </ol>
         <div class="qr"><img v-if="qr" :src="qr" alt="2FA 二维码" /></div>
         <div class="secret">密钥：<code>{{ otp.secret }}</code></div>
-        <el-input v-model="code" size="large" maxlength="6" placeholder="6 位验证码" class="otp" @keyup.enter="verify" />
+        <el-input v-model="code" size="large" maxlength="6" placeholder="6 位验证码" aria-label="6 位验证码" autocomplete="one-time-code" inputmode="numeric" class="otp" @keyup.enter="verify" />
         <div v-if="error" class="err">{{ error }}</div>
         <el-button type="primary" size="large" class="btn" :loading="loading" @click="verify">验证并登录</el-button>
         <el-button v-if="otp.canSkip" size="large" class="btn" :loading="loading" @click="skip">暂不绑定，直接进入系统</el-button>
@@ -156,9 +157,9 @@
     <!-- 首次登录强制改密 -->
     <el-dialog v-model="pwdVisible" title="首次登录，请先修改初始密码" width="420px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false" append-to-body>
       <el-form label-position="top">
-        <el-form-item label="当前密码（初始密码）"><el-input v-model="pwd.oldPassword" type="password" show-password /></el-form-item>
-        <el-form-item label="新密码（至少 8 位，含字母和数字）"><el-input v-model="pwd.newPassword" type="password" show-password /></el-form-item>
-        <el-form-item label="确认新密码"><el-input v-model="pwd.confirm" type="password" show-password @keyup.enter="changePwd" /></el-form-item>
+        <el-form-item label="当前密码（初始密码）"><el-input v-model="pwd.oldPassword" type="password" show-password autocomplete="current-password" /></el-form-item>
+        <el-form-item label="新密码（至少 8 位，含字母和数字）"><el-input v-model="pwd.newPassword" type="password" show-password autocomplete="new-password" /></el-form-item>
+        <el-form-item label="确认新密码"><el-input v-model="pwd.confirm" type="password" show-password autocomplete="new-password" @keyup.enter="changePwd" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="cancelPwd">退出登录</el-button>
@@ -489,7 +490,8 @@ html:not(.dark) .chip-f { color: #1e3a8a; background: rgba(255, 255, 255, .65); 
   .curtain { display: none; }
 }
 .hello { color: var(--text-2); margin: 14px 0 26px; }
-.err { color: var(--danger); font-size: 13px; margin: -6px 0 10px; }
+.forgot { margin-top: 12px; text-align: center; font-size: 13px; color: var(--text-2); }
+.err { color: var(--el-color-danger); font-size: 13px; margin: -6px 0 10px; }
 .btn { width: 100%; margin-top: 18px; }
 .demo { margin-top: 16px; font-size: 13px; text-align: center; }
 .demo a { color: var(--el-color-primary); }

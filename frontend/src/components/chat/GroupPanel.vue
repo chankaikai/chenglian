@@ -74,7 +74,7 @@ function brief(m:any){return m.type==='TEXT'?m.content:m.type==='FILE'?'[文件]
       </section>
     </template>
   </el-drawer>
-  <el-dialog v-model="allOpen" :title="`全部成员（${members.length}）`" width="440px" append-to-body>
+  <el-dialog :close-on-click-modal="false" v-model="allOpen" :title="`全部成员（${members.length}）`" width="440px" append-to-body>
     <el-input v-model="memberKw" clearable placeholder="搜索成员" :prefix-icon="Search" style="margin-bottom:10px"/>
     <div class="gp-all">
       <div v-for="m in shownMembers" :key="m.id" class="gp-line" :class="{muted:m.muted}">
@@ -87,8 +87,8 @@ function brief(m:any){return m.type==='TEXT'?m.content:m.type==='FILE'?'[文件]
       <div v-if="!shownMembers.length" class="form-tip" style="text-align:center;padding:20px">没有匹配的成员</div>
     </div>
   </el-dialog>
-  <el-dialog v-model="annOpen" title="编辑群公告" width="420px" append-to-body><el-input v-model="annText" type="textarea" :rows="6" maxlength="500" show-word-limit placeholder="留空并保存即可清除群公告"/><template #footer><el-button @click="annOpen=false">取消</el-button><el-button type="primary" @click="saveAnn">发布</el-button></template></el-dialog>
-  <el-dialog v-model="searchOpen" title="查找聊天记录" width="480px" append-to-body>
+  <el-dialog :close-on-click-modal="false" v-model="annOpen" title="编辑群公告" width="420px" append-to-body><el-input v-model="annText" type="textarea" :rows="6" maxlength="500" show-word-limit placeholder="留空并保存即可清除群公告"/><template #footer><el-button @click="annOpen=false">取消</el-button><el-button type="primary" @click="saveAnn">发布</el-button></template></el-dialog>
+  <el-dialog :close-on-click-modal="false" v-model="searchOpen" title="查找聊天记录" width="480px" append-to-body>
     <el-input v-model="kw" clearable placeholder="输入关键字（文字内容或文件名）" @keyup.enter="search(1)"><template #append><el-button @click="search(1)">搜索</el-button></template></el-input>
     <div class="gp-results"><div v-for="m in results" :key="m.id" class="gp-result" title="单击跳转；右键更多" @click="emit('jump',m.id)" @contextmenu.prevent="rctx={x:$event.clientX,y:$event.clientY,m}"><b>{{m.senderName}}</b><span class="form-tip"> {{String(m.createdAt||'').replace('T',' ').slice(0,16)}}</span><div>{{brief(m)}}</div></div><div v-if="!results.length" class="form-tip" style="text-align:center;padding:24px">{{kw.trim()?'没有找到相关记录':'输入关键字后回车搜索'}}</div></div>
     <el-pagination v-if="total>20" :current-page="page" :page-size="20" :total="total" layout="prev, pager, next" small background style="margin-top:8px;justify-content:center" @current-change="search"/>
