@@ -20,5 +20,5 @@ const toolbar = [{
     { prop: 'returnType', label: '类型', type: 'select', options: [{ value: 'RETURN', label: '退货（退款）' }, { value: 'EXCHANGE', label: '换货' }], required: true },
     { prop: 'qty', label: '数量', type: 'number', hint: '不填则按该验收单全部可退换数量' }, { prop: 'reason', label: '原因', type: 'textarea', required: true, full: true }] }
 }]
-const actions = [{ label: '取消', danger: true, show: (r) => ['PENDING_APPROVAL', 'APPLIED', 'APPROVAL_REJECTED'].includes(r.status), confirm: (r) => `确定取消 ${r.no} 吗？`, url: (r) => `/sc/buyer/returns/${r.id}/cancel` }]
+const actions = [{ label: '取消退换货', danger: true, show: (r) => ['PENDING_APPROVAL', 'APPLIED', 'APPROVAL_REJECTED'].includes(r.status), confirm: (r) => `确定取消 ${r.no} 吗？`, url: (r) => `/sc/buyer/returns/${r.id}/cancel` }]
 </script>

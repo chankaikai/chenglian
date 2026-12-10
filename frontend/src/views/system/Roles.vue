@@ -36,7 +36,7 @@
 
     <RowDetail v-model="detailOn" title="角色信息" :no="detail.code" :status-text="detail.status === 1 ? '启用' : '停用'" :fields="detailFields" />
 
-    <el-dialog :close-on-click-modal="false" v-model="visible" :title="form.id ? '编辑角色 · ' + form.name : '新增角色'" width="520px" append-to-body>
+    <el-dialog :close-on-click-modal="false" v-model="visible" :title="form.id ? '编辑角色 · ' + form.name : '新增角色'" width="520px" append-to-body :before-close="guard.beforeClose">
       <el-form :model="form" label-position="top">
         <el-form-item v-if="!form.id || form.custom === 1" label="角色名称"><el-input v-model="form.name" maxlength="30" /></el-form-item>
         <el-form-item v-if="!form.id" label="权限模板（沿用哪个内置角色的操作权限）">
@@ -53,7 +53,7 @@
         <p class="tip">说明：可见模块只能收窄入口，不能超出权限模板本身能做的操作；后端始终按权限模板校验。</p>
       </el-form>
       <template #footer>
-        <el-button @click="visible = false">取消</el-button>
+        <el-button @click="guard.tryClose(() => (visible = false))">取消</el-button>
         <el-button type="primary" @click="save">保存</el-button>
       </template>
     </el-dialog>
@@ -67,6 +67,7 @@ import { Plus } from '@element-plus/icons-vue'
 import { useAuth } from '../../stores/auth'
 import http from '../../api/http'
 import RowDetail from '../../components/RowDetail.vue'
+import { createDirtyGuard } from '../../utils/dirtyGuard'
 import { vRowKeys } from '../../utils/rowKeys'
 import { isPlainRowClick } from '../../utils/rowClick'
 
@@ -90,6 +91,7 @@ function onRow(row, column, event) {
 const loading = ref(false)
 const visible = ref(false)
 const form = reactive({ permList: [] })
+const guard = createDirtyGuard(() => form)
 const bases = computed(() => rows.value.filter((r) => r.custom !== 1 && !['ADMIN'].includes(r.code) && r.status === 1))
 const nameOf = (c) => rows.value.find((r) => r.code === c)?.name || c
 const isTop = (r) => ['ADMIN'].includes(r.code)
@@ -99,8 +101,8 @@ async function load() {
   try { rows.value = await http.get('/system/roles') } finally { loading.value = false }
 }
 function reset(o) { Object.keys(form).forEach((k) => delete form[k]); Object.assign(form, o) }
-function openCreate() { reset({ name: '', baseCode: '', description: '', dataScope: 'DEPT', permList: [], status: 1, custom: 1 }); visible.value = true }
-function openEdit(r) { reset({ ...r, permList: String(r.perms || '').split(',').filter(Boolean) }); visible.value = true }
+function openCreate() { reset({ name: '', baseCode: '', description: '', dataScope: 'DEPT', permList: [], status: 1, custom: 1 }); guard.mark(); visible.value = true }
+function openEdit(r) { reset({ ...r, permList: String(r.perms || '').split(',').filter(Boolean) }); guard.mark(); visible.value = true }
 async function save() {
   const body = { name: form.name, baseCode: form.baseCode, description: form.description, dataScope: form.dataScope, status: form.status, perms: form.permList }
   if (form.id) await http.put(`/system/roles/${form.id}`, body)

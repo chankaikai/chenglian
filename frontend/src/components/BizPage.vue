@@ -17,7 +17,7 @@
       <el-button :icon="Printer" @click="printList">打印列表</el-button>
       <div class="grow" />
       <slot name="toolbar" />
-      <el-button v-for="b in toolbar" :key="b.label" :type="b.type || 'primary'" :icon="Plus" @click="runAction(b, null)">{{ b.label }}</el-button>
+      <el-button v-for="(b, bi) in toolbar" :key="b.label" :type="b.type || (bi === 0 && !(crud && canCreate) ? 'primary' : 'default')" :icon="b.icon || (/^(新|添加|发布|创建)/.test(b.label) ? Plus : undefined)" @click="runAction(b, null)">{{ b.label }}</el-button>
       <el-button v-if="crud && canCreate" type="primary" :icon="Plus" @click="openForm({ title: '新建' + entityName, fields, method: 'post', url: () => endpoint, initial: () => ({ ...defaults }) }, null)">新建{{ entityName }}</el-button>
     </div>
 
@@ -51,7 +51,7 @@
                      :page-sizes="[10, 20, 50, 100]" background class="pager" @change="load" />
     </div>
 
-    <el-dialog v-model="visible" :title="dlg.title" width="620px" append-to-body :close-on-click-modal="false">
+    <el-dialog v-model="visible" :title="dlg.title" width="620px" append-to-body :close-on-click-modal="false" :before-close="guard.beforeClose">
       <p v-if="dlg.tip" class="tip">{{ dlg.tip }}</p>
       <el-form ref="formRef" :model="form" label-position="top" class="grid">
         <el-form-item v-for="f in dlg.fields" :key="f.prop" :label="f.label" :prop="f.prop" :class="{ full: f.type === 'textarea' || f.type === 'payorg' || f.full }"
@@ -69,8 +69,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="visible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submit">{{ dlg.okText || '确定' }}</el-button>
+        <el-button @click="guard.tryClose(() => (visible = false))">{{ guard.isDirty() ? '放弃' : '取消' }}</el-button>
+        <el-button type="primary" :loading="saving" @click="submit">{{ dlg.okText || curAction?.label || '提交' }}</el-button>
       </template>
     </el-dialog>
 
@@ -105,6 +105,7 @@ import PhotoWall from './PhotoWall.vue'
 import PayOrgPicker from './PayOrgPicker.vue'
 import { label, tagType, fmt, money } from '../utils/dict'
 import { vRowKeys } from '../utils/rowKeys'
+import { createDirtyGuard } from '../utils/dirtyGuard'
 import { printDoc } from '../utils/print'
 
 /**
@@ -132,6 +133,7 @@ const router = useRouter()
 const rows = ref([]), loading = ref(false), saving = ref(false), keyword = ref('')
 const query = reactive({}), page = reactive({ current: 1, size: 10, total: 0 })
 const visible = ref(false), formRef = ref(), form = reactive({})
+const guard = createDirtyGuard(() => form)
 const dlg = ref({ fields: [] }), curRow = ref(null), curAction = ref(null)
 const optCache = reactive({})
 const photoVisible = ref(false), photoCfg = ref({}), photoRow = ref({})
@@ -179,7 +181,9 @@ function openForm(a, row) {
   Object.keys(form).forEach((k) => delete form[k])
   const init = (a.form?.initial || a.initial)
   Object.assign(form, init ? init(row) : {})
-  loadOpts(dlg.value.fields, true)
+  detailVisible.value = false; docVisible.value = false     // 一次只显示一层：先收起详情抽屉，再打开表单
+  guard.mark()
+  Promise.resolve(loadOpts(dlg.value.fields, true)).finally(() => guard.mark())   // 选项加载完、默认值写入后再记初始状态
   visible.value = true
 }
 async function call(a, row, body) {

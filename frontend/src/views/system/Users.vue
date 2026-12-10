@@ -52,7 +52,7 @@
 
     <RowDetail v-model="detailOn" title="用户信息" :no="detail.username" :status-text="detail.status === 1 ? '启用' : '停用'" :fields="detailFields" />
 
-    <el-dialog v-model="visible" :title="form.id ? '编辑用户' : '新建用户'" width="520px" append-to-body :close-on-click-modal="false">
+    <el-dialog v-model="visible" :title="form.id ? '编辑用户' : '新建用户'" width="520px" append-to-body :close-on-click-modal="false" :before-close="guard.beforeClose">
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <el-form-item v-if="form.id" label="个人ID（由用户本人修改）"><el-input v-model="form.username" disabled /></el-form-item>
         <el-alert v-else type="info" :closable="false" show-icon style="margin-bottom:12px"
@@ -74,7 +74,7 @@
         <el-form-item label="启用"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="visible = false">取消</el-button>
+        <el-button @click="guard.tryClose(() => (visible = false))">取消</el-button>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
@@ -86,6 +86,7 @@ import { autoRefresh } from '../../utils/autoRefresh'
 import ExportButton from '../../components/ExportButton.vue'
 import ImportDialog from '../../components/ImportDialog.vue'
 import RowDetail from '../../components/RowDetail.vue'
+import { createDirtyGuard } from '../../utils/dirtyGuard'
 import { vRowKeys } from '../../utils/rowKeys'
 import { isPlainRowClick } from '../../utils/rowClick'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -114,6 +115,7 @@ const loading = ref(false), saving = ref(false), visible = ref(false)
 const keyword = ref('')
 const formRef = ref()
 const form = reactive({})
+const guard = createDirtyGuard(() => form)
 const page = reactive({ current: 1, size: 10, total: 0 })
 const rules = {
   realName: [{ required: true, message: '请填写姓名', trigger: 'blur' }]
@@ -155,8 +157,8 @@ async function reset2fa(row) {
 }
 function reload() { page.current = 1; load() }
 function setForm(d) { Object.keys(form).forEach((k) => delete form[k]); Object.assign(form, d) }
-function openCreate() { setForm({ status: 1, roleIds: [] }); visible.value = true }
-function openEdit(row) { setForm({ ...row }); visible.value = true }
+function openCreate() { setForm({ status: 1, roleIds: [] }); guard.mark(); visible.value = true }
+function openEdit(row) { setForm({ ...row }); guard.mark(); visible.value = true }
 
 async function save() {
   await formRef.value.validate()

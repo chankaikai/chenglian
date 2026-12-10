@@ -19,7 +19,7 @@ const toolbar = [{
     { prop: 'address', label: '收货地址', full: true, placeholder: '不填则使用收货仓库地址' }, { prop: 'remark', label: '备注', type: 'textarea' }] }
 }]
 const actions = [
-  { label: '取消', danger: true, show: (r) => ['PENDING_APPROVAL', 'APPROVAL_REJECTED', 'CREATED', 'SUPPLIER_REJECTED'].includes(r.status), url: (r) => `/sc/buyer/orders/${r.id}/cancel`,
+  { label: '取消订单', danger: true, show: (r) => ['PENDING_APPROVAL', 'APPROVAL_REJECTED', 'CREATED', 'SUPPLIER_REJECTED'].includes(r.status), url: (r) => `/sc/buyer/orders/${r.id}/cancel`,
     form: { title: '取消订单', tip: '取消后需求会回到「已有报价」，可以重新选定其他报价。', fields: [{ prop: 'reason', label: '取消原因', type: 'textarea', full: true }], okText: '确认取消' } },
   { label: '重新提交', show: (r) => r.status === 'APPROVAL_REJECTED', confirm: (r) => `订单 ${r.no} 审批被驳回（${r.reason || ''}），确定重新提交审批吗？`, url: (r) => `/sc/buyer/orders/${r.id}/resubmit` },
   { label: '重新排期', show: (r) => ['CONFIRMED', 'IN_PRODUCTION', 'PARTIAL_SHIPPED'].includes(r.status), url: (r) => `/sc/buyer/orders/${r.id}/reschedule`,

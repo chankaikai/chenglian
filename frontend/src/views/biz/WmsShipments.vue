@@ -21,8 +21,8 @@ const toolbar = [{
     { prop: 'description', label: '异常说明', type: 'textarea', required: true, full: true }] }
 }]
 const actions = [
-  { label: '通过', show: (r) => r.status === 'PENDING_REVIEW', confirm: (r) => `确认发货申请 ${r.no} 审核通过？`, url: (r) => `/sc/wms/shipments/${r.id}/review`, body: () => ({ pass: true }) },
-  { label: '驳回', danger: true, show: (r) => r.status === 'PENDING_REVIEW', url: (r) => `/sc/wms/shipments/${r.id}/review`, body: (r, f) => ({ pass: false, comment: f.comment }),
+  { label: '通过审核', show: (r) => r.status === 'PENDING_REVIEW', confirm: (r) => `确认发货申请 ${r.no} 审核通过？`, url: (r) => `/sc/wms/shipments/${r.id}/review`, body: () => ({ pass: true }) },
+  { label: '驳回申请', danger: true, show: (r) => r.status === 'PENDING_REVIEW', url: (r) => `/sc/wms/shipments/${r.id}/review`, body: (r, f) => ({ pass: false, comment: f.comment }),
     form: { title: '驳回发货申请', okText: '确认驳回', fields: [{ prop: 'comment', label: '驳回原因', type: 'textarea', required: true, full: true }] } },
   { label: '生成物流单', show: (r) => r.status === 'REVIEWED', url: (r) => `/sc/wms/shipments/${r.id}/dispatch`,
     form: { title: '物流调度', tip: '填写承运商和车辆，生成物流单并发运，采购方会收到发运通知。', okText: '生成并发运', initial: (r) => ({ carrier: r.carrierName }), fields: [

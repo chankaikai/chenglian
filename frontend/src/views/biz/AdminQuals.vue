@@ -16,8 +16,8 @@ const fields = [
   { prop: 'qualNo', label: '证书编号' }, { prop: 'validTo', label: '有效期至', type: 'date' }, { prop: 'remark', label: '备注', type: 'textarea' }
 ]
 const actions = [
-  { label: '通过', show: (r) => r.status === 'PENDING', confirm: '确认该资质审核通过？', url: (r) => `/sc/admin/supplier-qual/${r.id}/review`, body: () => ({ pass: true }) },
-  { label: '驳回', danger: true, show: (r) => r.status === 'PENDING', url: (r) => `/sc/admin/supplier-qual/${r.id}/review`, body: (r, f) => ({ pass: false, comment: f.comment }),
+  { label: '通过审核', show: (r) => r.status === 'PENDING', confirm: '确认该资质审核通过？', url: (r) => `/sc/admin/supplier-qual/${r.id}/review`, body: () => ({ pass: true }) },
+  { label: '驳回申请', danger: true, show: (r) => r.status === 'PENDING', url: (r) => `/sc/admin/supplier-qual/${r.id}/review`, body: (r, f) => ({ pass: false, comment: f.comment }),
     form: { title: '驳回资质', fields: [{ prop: 'comment', label: '驳回原因', type: 'textarea', required: true, full: true }], okText: '确认驳回' } }
 ]
 </script>
