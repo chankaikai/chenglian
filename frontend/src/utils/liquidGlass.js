@@ -3,7 +3,7 @@
 import { reactive } from 'vue'
 
 const KEY = 'scm-lg'
-export const lg = reactive({ on: true, lens: true, lensSupported: false })
+export const lg = reactive({ on: false, lens: true, lensSupported: false })
 
 const LENS_SEL = '.side, .top, .el-dialog, .el-drawer, .lg-lens'
 const NS = 'http://www.w3.org/2000/svg'
@@ -21,7 +21,7 @@ function detectLens() {
 export function loadLg() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null')
-    if (v) { lg.on = v.on !== false; lg.lens = v.lens !== false }
+    if (v) { lg.on = v.on === true; lg.lens = v.lens !== false }   // v2.0 起默认是「标准」主题；只有用户明确打开过液态玻璃才继续用
   } catch { /* 用默认 */ }
   lg.lensSupported = detectLens()
   if (window.matchMedia && window.matchMedia('(prefers-reduced-transparency: reduce)').matches) { lg.on = false }

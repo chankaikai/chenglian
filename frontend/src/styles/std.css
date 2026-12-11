@@ -1,0 +1,91 @@
+/* 「标准」主题（默认）：实色底、细边框、小圆角、高密度。只在没开「液态玻璃」（html 上没有 lg 类）时生效。
+   设计依据见 README 的 UI 改版方案：不用模糊背景、不用渐变色块，层次靠 1px 边框，阴影只给浮层。 */
+html:not(.lg) {
+  --radius: 8px;
+  --text: #111827;
+  --text-2: #6b7280;
+  --std-panel: #ffffff;
+  --std-line: #e5e7eb;
+  --std-head: #f9fafb;
+  --std-hover: #f3f4f6;
+  --glass-bg: var(--std-panel);
+  --glass-border: var(--std-line);
+  --glass-shadow: none;
+  --surface: var(--std-panel);
+  --fixed-bg: var(--std-panel);
+}
+html.dark:not(.lg) {
+  --text: #e6e8ec;
+  --text-2: #a3a9b5;
+  --std-panel: #171a21;
+  --std-line: #262b36;
+  --std-head: #1b1f28;
+  --std-hover: #1f2430;
+}
+html:not(.lg) body { font-variant-numeric: tabular-nums; }   /* 金额、数量、单号等宽数字，列里的数字才上下对齐 */
+html:not(.lg) body::before, html:not(.lg) body::after { display: none; }
+
+/* 面板 */
+html:not(.lg) .glass, html:not(.lg) .section-card, html:not(.lg) .el-card {
+  background: var(--std-panel); border: 1px solid var(--std-line); border-radius: var(--radius); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html:not(.lg) .glass-hover:hover, html:not(.lg) .glass.tbl.glass-hover:hover { transform: none; box-shadow: none; border-color: var(--el-color-primary-light-5, var(--std-line)); }
+html:not(.lg) .empty-state { background: var(--std-head); border-radius: var(--radius); }
+
+/* 外壳：侧栏贴边、顶栏贴顶，不再悬浮 */
+html:not(.lg) .shell { padding: 0; gap: 0; }
+html:not(.lg) .shell .main { gap: 0; }
+html:not(.lg) .shell .side { border-radius: 0; border-width: 0 1px 0 0; }
+html:not(.lg) .shell .top { border-radius: 0; border-width: 0 0 1px 0; height: 52px; }
+html:not(.lg) .shell .content { padding: 20px 24px; }
+html:not(.lg) .shell .menu .el-menu-item, html:not(.lg) .shell .menu .el-sub-menu__title { border-radius: 6px; height: 40px; }
+html:not(.lg) .shell .menu .el-menu-item.is-active {
+  background: color-mix(in srgb, var(--brand-strong, var(--brand)) 10%, transparent); color: var(--brand-text, var(--brand)); font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--brand-strong, var(--brand));
+}
+@media (max-width: 760px) {
+  html:not(.lg) .shell .content { padding: 12px 12px 70px; }
+  html:not(.lg) .shell .side.mobile { border-radius: 0; border-width: 0 1px 0 0; }
+  html:not(.lg) .shell .tabbar { border-radius: 8px; }
+}
+
+/* 页面标题 */
+html:not(.lg) .page-title, html:not(.lg) .page-head h2 { font-size: 20px; font-weight: 600; }
+html:not(.lg) .page-sub { font-size: 13px; margin-bottom: 14px; }
+
+/* 按钮、输入框 */
+html:not(.lg) .el-button { border-radius: 6px; transition: background-color .15s, border-color .15s, color .15s; }
+html:not(.lg) .el-button:active { transform: none; }
+html:not(.lg) .el-button--primary:hover { transform: none; box-shadow: none; }
+html:not(.lg) .el-button--primary {
+  --el-button-bg-color: var(--brand-strong, var(--brand)); --el-button-border-color: var(--brand-strong, var(--brand));
+  --el-button-hover-bg-color: color-mix(in srgb, var(--brand-strong, var(--brand)) 88%, #000); --el-button-hover-border-color: color-mix(in srgb, var(--brand-strong, var(--brand)) 88%, #000);
+  --el-button-active-bg-color: color-mix(in srgb, var(--brand-strong, var(--brand)) 80%, #000); --el-button-active-border-color: color-mix(in srgb, var(--brand-strong, var(--brand)) 80%, #000);
+  --el-button-text-color: #fff; background-image: none;
+}
+html:not(.lg) .el-input__wrapper, html:not(.lg) .el-select__wrapper, html:not(.lg) .el-textarea__inner { border-radius: 6px; background: var(--std-panel); }
+html.dark:not(.lg) .el-input__wrapper, html.dark:not(.lg) .el-select__wrapper, html.dark:not(.lg) .el-textarea__inner { background: var(--std-panel); }
+
+/* 表格：行高约 40px、浅灰表头、悬停高亮，不要斑马纹 */
+html:not(.lg) .el-table { font-size: 13px; --el-table-border-color: var(--std-line); --el-table-header-bg-color: var(--std-head); --el-table-row-hover-bg-color: var(--std-hover); border-radius: 0; }
+html:not(.lg) .el-table th.el-table__cell { background: var(--std-head); color: var(--text-2); font-weight: 600; font-size: 12px; }
+html:not(.lg) .el-table .el-table__cell { padding: 9px 0; }
+html:not(.lg) .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell { background: transparent; }
+html:not(.lg) .el-table tr:hover > td { background: var(--std-hover) !important; }
+html:not(.lg) .el-table th.el-table-fixed-column--left, html:not(.lg) .el-table th.el-table-fixed-column--right { background: var(--std-head) !important; }
+html:not(.lg) .el-tag.is-round { border-radius: 4px; }
+html:not(.lg) .el-pagination { --el-pagination-button-bg-color: transparent; }
+
+/* 浮层：弹窗 12px 圆角，其余 8px；实底、不模糊；阴影只给浮层 */
+html:not(.lg) .el-dialog { border-radius: 12px; background: var(--std-panel); -webkit-backdrop-filter: none; backdrop-filter: none; border: 1px solid var(--std-line); box-shadow: 0 16px 40px rgba(17, 24, 39, .18); }
+html:not(.lg) .el-drawer { background: var(--std-panel); -webkit-backdrop-filter: none; backdrop-filter: none; border-left: 1px solid var(--std-line); box-shadow: -12px 0 32px rgba(17, 24, 39, .12); }
+html:not(.lg) .el-overlay { background: rgba(17, 24, 39, .4); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.dark:not(.lg) .el-overlay { background: rgba(0, 0, 0, .55); }
+html:not(.lg) .el-popper.is-light, html:not(.lg) .el-select__popper.el-popper, html:not(.lg) .el-picker__popper.el-popper, html:not(.lg) .el-dropdown__popper.el-popper {
+  background: var(--std-panel); border: 1px solid var(--std-line); border-radius: 8px; box-shadow: 0 8px 24px rgba(17, 24, 39, .14);
+}
+html:not(.lg) .el-select-dropdown__item { border-radius: 4px; margin: 0 4px; }
+
+/* 焦点环：实底上不需要外圈白边 */
+html:not(.lg) :focus-visible { box-shadow: none; }

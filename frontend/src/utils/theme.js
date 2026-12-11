@@ -3,6 +3,9 @@ import http from '../api/http'
 
 /** 预设主题：mode=dark 时背景用深色渐变。 */
 export const PRESETS = [
+  // v2.0 起默认的「标准」主题：纯色背景，深青色品牌色。下面的彩色渐变主题都保留，可在个性化里选。
+  { id: 'std', name: '标准浅色', mode: 'light', brand: '#0f766e', brand2: '#0f766e', bg: ['#f6f7f9', '#f6f7f9', '#f6f7f9'] },
+  { id: 'std-dark', name: '标准深色', mode: 'dark', brand: '#2dd4bf', brand2: '#2dd4bf', bg: ['#0f1115', '#0f1115', '#0f1115'] },
   { id: 'light', name: '清透浅色', mode: 'light', brand: '#3b82f6', brand2: '#6366f1', bg: ['#e0ecff', '#f1ebff', '#e6f7f4'] },
   { id: 'dark', name: '深邃夜色', mode: 'dark', brand: '#5b9bff', brand2: '#8b7bff', bg: ['#0c1224', '#15122b', '#0b1f26'] },
   { id: 'ocean', name: '海洋蓝', mode: 'light', brand: '#0284c7', brand2: '#06b6d4', bg: ['#dff3ff', '#e0f7fa', '#e8f5ff'] },
@@ -59,7 +62,25 @@ export function setTheme(t, persist = true) {
   if (persist) saveRemote()
 }
 
+/** v2.0 起默认换成「标准」主题：每个浏览器只迁移一次，之后用户自己选什么就是什么 */
+const MIG = 'scm-ui-v2', MIG_SYNC = 'scm-ui-v2-sync'
+function migrateV2() {
+  try {
+    if (localStorage.getItem(MIG) === '1') return false
+    localStorage.setItem(MIG, '1')
+    localStorage.setItem(MIG_SYNC, '1')   // 登录后把标准主题同步到账号，别让账号里存的旧主题又盖回来
+    localStorage.removeItem(KEY)
+    localStorage.removeItem('scm-lg')
+    const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches
+    Object.assign(theme, dark ? PRESETS[1] : PRESETS[0], { bg: [...(dark ? PRESETS[1] : PRESETS[0]).bg] })
+    localStorage.setItem(KEY, JSON.stringify(theme))
+    applyTheme()
+    return true
+  } catch { return false }
+}
+
 export function loadLocal() {
+  if (migrateV2()) return
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null')
     if (v && v.brand && v.bg?.length === 3) { Object.assign(theme, v); applyTheme(); return }
@@ -81,6 +102,13 @@ export async function loadRemote() {
   try {
     const d = await http.get('/settings/ui', { silent: true })
     if (d?.lang) setLocale(d.lang)
+    let pending = false
+    try { pending = localStorage.getItem(MIG_SYNC) === '1' } catch { /* ignore */ }
+    if (pending) {   // 刚迁移到标准主题：以本机为准并写回账号
+      try { localStorage.removeItem(MIG_SYNC) } catch { /* ignore */ }
+      saveRemote()
+      return
+    }
     if (d?.theme) {
       const v = JSON.parse(d.theme)
       if (v?.brand && v.bg?.length === 3) setTheme(v, false)
