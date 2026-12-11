@@ -25,7 +25,11 @@
       <el-table v-loading="loading" :data="rows" stripe row-key="id" empty-text=" " @sort-change="onSort" :row-class-name="() => (detail ? 'clickable' : '')" v-row-keys="(i) => onRow(rows[i], { label: '' })" @row-click="onRow">
         <el-table-column v-for="c in columns" :key="c.prop" :prop="c.prop" :label="c.label" :width="c.width" :min-width="c.minWidth || 100" :align="c.align || numAlign(c)" :sortable="sortable(c) ? 'custom' : false" show-overflow-tooltip>
           <template #default="{ row }">
-            <el-tag v-if="c.map" :type="tagType(c.map, row[c.prop])" effect="light" round>{{ label(c.map, row[c.prop]) }}</el-tag>
+            <template v-if="c.map">
+              <!-- 状态：普通状态用「圆点 + 文字」，只有危险（驳回、逾期、失败）才用带底色的标签，一眼能看出哪些要立刻处理 -->
+              <el-tag v-if="tagType(c.map, row[c.prop]) === 'danger'" type="danger" effect="light" round>{{ label(c.map, row[c.prop]) }}</el-tag>
+              <span v-else class="st" :class="'st-' + (tagType(c.map, row[c.prop]) || 'primary')"><i />{{ label(c.map, row[c.prop]) }}</span>
+            </template>
             <el-link v-else-if="c.link && docType" type="primary" @click="openDoc(row)">{{ show(c, row) }}</el-link>
             <span v-else>{{ show(c, row) }}</span>
           </template>
@@ -47,9 +51,10 @@
         </el-table-column>
       </el-table>
       <div v-if="!loading && rows.length === 0" class="empty-box">
-        <div style="font-size: 38px">📭</div>
-        <b>暂时还没有{{ entityName }}</b>
-        <div>{{ emptyHint }}</div>
+        <svg class="empty-ico" viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 28l6-16h24l6 16v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-8z" /><path d="M6 28h11l2 4h10l2-4h11" /></svg>
+        <b>{{ filtered ? '没有符合条件的' + entityName : '还没有' + entityName }}</b>
+        <div>{{ filtered ? '换个关键词或筛选条件试试' : emptyHint }}</div>
+        <el-button v-if="filtered" size="small" @click="clearFilters">清除筛选</el-button>
       </div>
       <el-pagination v-model:current-page="page.current" v-model:page-size="page.size" :total="page.total" layout="total, sizes, prev, pager, next, jumper"
                      :page-sizes="[10, 20, 50, 100]" background class="pager" @change="load" />
@@ -276,6 +281,9 @@ function onRow(row, column) {
 }
 /** 数量、单价、金额类的列默认右对齐，方便上下比较大小 */
 const sort = reactive({ prop: null, order: null })
+/** 列表为空时，区分「本来就没有数据」和「筛选后没有结果」，后者给一个清除筛选的按钮 */
+const filtered = computed(() => !!keyword.value || Object.values(query).some((v) => v !== '' && v !== null && v !== undefined))
+function clearFilters() { keyword.value = ''; for (const k of Object.keys(query)) query[k] = undefined; reload() }
 /** 数字、金额、日期列可以点表头排序（服务端排序，整张表排，不只是当前页） */
 function sortable(c) { return c.sortable !== false && !c.map && !c.fmt?.call && (numAlign(c) === 'right' || ['date', 'datetime'].includes(c.fmt)) }
 function onSort({ prop, order }) { sort.prop = order ? prop : null; sort.order = order; page.current = 1; load() }
@@ -314,6 +322,14 @@ onMounted(() => { loadOpts(props.filters, false); load() })
 .pager { justify-content: flex-end; margin-top: 12px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .grid .full { grid-column: 1 / -1; }
+.st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.st i { width: 7px; height: 7px; border-radius: 50%; background: var(--el-color-primary); flex-shrink: 0; }
+.st-success i { background: var(--el-color-success); }
+.st-warning i { background: var(--el-color-warning); }
+.st-info i { background: #9ca3af; }
+.empty-ico { color: var(--text-2); opacity: .7; }
+.empty-box b { display: block; margin: 6px 0 2px; color: var(--text); font-weight: 600; }
+.empty-box .el-button { margin-top: 10px; }
 .tip { margin: 0 0 12px; color: var(--el-text-color-secondary); font-size: 13px; }
 .req-tip { margin: -6px 0 12px; font-size: 12px; color: var(--el-text-color-secondary); }
 .req-tip span { color: var(--el-color-danger); }

@@ -87,6 +87,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public Result<Void> other(Exception e) {
         log.error("未处理的异常", e);
-        return Result.fail(500, "系统开小差了，请稍后重试");
+        return Result.fail(500, "服务器处理出错，已记录。请稍后重试，反复出现请联系管理员");
     }
 }
