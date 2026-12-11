@@ -93,7 +93,7 @@ public class ImportService {
                 if (id == null || id.isBlank()) {
                     throw new BizException(key.equals("users") ? "账号不能为空" : "编码不能为空");
                 }
-                if (!seen.add(id)) {
+                if (!seen.add(id.strip().toLowerCase())) {   // 数据库账号不区分大小写，Zhangsan 和 zhangsan 算同一个
                     throw new BizException("「" + id + "」在文件里重复出现");
                 }
                 plans.add(switch (key) {
@@ -116,15 +116,18 @@ public class ImportService {
 
     private Plan user(Map<String, String> r) {
         String username = r.get("账号");
-        if (!username.matches("[A-Za-z0-9_.@-]{2,32}")) {
-            throw new BizException("账号只能是 2-32 位字母、数字或 _ . @ -");
-        }
         SysUser old = userMapper.selectOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, username));
+        if (old == null) {
+            com.chenglian.scm.system.service.AccountRules.checkUsername(username);   // 新账号和手工新增用同一套规则；已有账号不重新卡格式
+        }
         SysUser u = old == null ? new SysUser() : old;
         u.setUsername(username);
-        u.setRealName(need(r, "姓名", 64));
+        u.setRealName(need(r, "姓名", 64).strip());
+        com.chenglian.scm.system.service.AccountRules.checkRealName(u.getRealName());
         u.setPhone(lim(r.get("手机"), 32, "手机"));
+        com.chenglian.scm.system.service.AccountRules.checkPhone(u.getPhone());
         u.setEmail(lim(r.get("邮箱"), 128, "邮箱"));
+        com.chenglian.scm.system.service.AccountRules.checkEmail(u.getEmail());
         String dept = r.get("部门名称");
         if (dept != null && !dept.isBlank()) {
             SysDept d = deptMapper.selectOne(new LambdaQueryWrapper<SysDept>().eq(SysDept::getName, dept).last("LIMIT 1"));
@@ -138,6 +141,9 @@ public class ImportService {
         Integer st = status(r, old == null ? 1 : u.getStatus());
         if ("admin".equals(username) && st != 1) {
             throw new BizException("内置管理员账号不能停用");
+        }
+        if (old != null && st != 1 && old.getId().equals(CurrentUser.get().getUserId())) {
+            throw new BizException("不能停用自己的账号，否则你会被锁在系统外面");
         }
         u.setStatus(st);
         List<Long> roleIds = null;
@@ -154,6 +160,13 @@ public class ImportService {
                 }
                 roleIds.add(role.getId());
             }
+        }
+        if (old == null && (roleIds == null || roleIds.isEmpty())) {
+            throw new BizException("新用户必须填写角色，否则登录后什么都看不到");
+        }
+        if (old != null && "admin".equals(username) && roleIds != null
+                && roleMapper.selectList(new LambdaQueryWrapper<SysRole>().in(SysRole::getId, roleIds)).stream().noneMatch(x -> "ADMIN".equals(x.getCode()))) {
+            throw new BizException("内置管理员账号必须保留管理员角色");
         }
         final List<Long> rid = roleIds;
         return new Plan(old == null, () -> {
