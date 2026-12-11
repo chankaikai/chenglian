@@ -51,20 +51,20 @@
       <header class="top glass">
         <div class="left">
           <el-button text circle :aria-label="collapsed ? '展开菜单' : '收起菜单'" @click="toggleSide"><el-icon><Fold v-if="isMobile ? mobileOpen : !collapsed" /><Expand v-else /></el-icon></el-button>
-          <span class="crumb">{{ t($route.meta.title) }}</span>
+          <span class="crumb"><template v-if="crumbGroup"><span class="crumb-g">{{ t(crumbGroup) }}</span><span class="crumb-sep" aria-hidden="true">/</span></template>{{ t($route.meta.title) }}</span>
         </div>
         <div class="right">
           <el-badge :value="unread" :hidden="unread === 0" :max="99" class="bell">
             <el-button text circle :aria-label="unread ? `站内信，${unread} 条未读` : '站内信'" @click="router.push('/messages')"><el-icon><Bell /></el-icon></el-button>
           </el-badge>
-          <el-dropdown v-if="!isMobile" trigger="click" @command="setDensity">
-            <el-tooltip content="表格密度：紧凑可以一屏看到更多行" placement="bottom"><el-button text circle><el-icon><Grid /></el-icon></el-button></el-tooltip>
+          <el-dropdown v-if="!isMobile" trigger="click" @command="onView">
+            <el-button text circle aria-label="显示与打印"><el-icon><MoreFilled /></el-icon></el-button>
             <template #dropdown><el-dropdown-menu>
-              <el-dropdown-item v-for="o in DENSITY_OPTS" :key="o[0]" :command="o[0]" :disabled="density === o[0]">{{ o[1] }}{{ density === o[0] ? ' ✓' : '' }}</el-dropdown-item>
+              <el-dropdown-item v-for="o in DENSITY_OPTS" :key="o[0]" :command="'d:' + o[0]" :disabled="density === o[0]">表格密度：{{ o[1] }}{{ density === o[0] ? ' ✓' : '' }}</el-dropdown-item>
+              <el-dropdown-item command="lite" divided>{{ lite ? '关闭性能模式（恢复动画和模糊）' : '开启性能模式（关闭动画和模糊，电脑卡顿时用）' }}</el-dropdown-item>
+              <el-dropdown-item command="print">打印当前页面（Ctrl+P）</el-dropdown-item>
             </el-dropdown-menu></template>
           </el-dropdown>
-          <el-tooltip v-if="!isMobile" :content="lite ? '性能模式已开启（点击恢复毛玻璃和动画效果）' : '性能模式：关闭模糊和动画，电脑卡顿时开启'" placement="bottom"><el-button text circle :class="{ 'lite-on': lite }" @click="setLite(!lite)"><el-icon><Lightning /></el-icon></el-button></el-tooltip>
-          <el-tooltip v-if="!isMobile" content="打印当前页面（Ctrl+P）" placement="bottom"><el-button text circle @click="printPage"><el-icon><Printer /></el-icon></el-button></el-tooltip>
           <LangSelect v-if="!isMobile" />
           <el-dropdown v-if="isMobile" trigger="click" @command="c => c === 'lite' ? setLite(!lite) : setCards(!cards)">
             <el-button text circle aria-label="更多设置"><el-icon><MoreFilled /></el-icon></el-button>
@@ -206,6 +206,14 @@ async function loadTodo(force) {
 }
 const printTime = ref('')
 function printPage() { window.print() }
+function onView(c) { if (c === 'lite') setLite(!lite.value); else if (c === 'print') printPage(); else if (c.startsWith('d:')) setDensity(c.slice(2)) }
+/** 面包屑的上一级：菜单里这个页面属于哪一组 */
+const STATIC_GROUPS = [['/cloud', '协同办公'], ['/nexus', '协同办公'], ['/mail', '协同办公'], ['/chat', '协同办公'], ['/notice', '协同办公'], ['/reports', '数据中心'], ['/data-center', '数据中心'], ['/settings', '系统设置'], ['/system', '系统管理']]
+const crumbGroup = computed(() => {
+  const p = route.path
+  for (const g of BIZ_MENU) if (g.items.some((i) => i.path === p)) return g.title
+  return STATIC_GROUPS.find(([k]) => p === k || p.startsWith(k + '/'))?.[1] || ''
+})
 // 打印前：记录时间；若当前开着弹窗（单据详情等），只打印弹窗内容
 function beforePrint() {
   printTime.value = new Date().toLocaleString('zh-CN', { hour12: false })
@@ -282,6 +290,8 @@ async function changePwd() {
 .top { display: flex; justify-content: space-between; align-items: center; padding: 8px 18px; height: 56px; }
 .left, .right { display: flex; align-items: center; gap: 12px; }
 .crumb { font-weight: 600; }
+.crumb-g { font-weight: 400; color: var(--text-2); }
+.crumb-sep { margin: 0 8px; color: var(--text-2); font-weight: 400; }
 .user { display: flex; align-items: center; gap: 8px; cursor: pointer; outline: none; }
 .content { flex: 1; overflow: auto; padding: 4px 2px; }
 @media (max-width: 760px) {

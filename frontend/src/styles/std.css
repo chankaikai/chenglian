@@ -37,6 +37,7 @@ html:not(.lg) .empty-state { background: var(--std-head); border-radius: var(--r
 html:not(.lg) .shell { padding: 0; gap: 0; }
 html:not(.lg) .shell .main { gap: 0; }
 html:not(.lg) .shell .side { border-radius: 0; border-width: 0 1px 0 0; }
+html:not(.lg) .shell .side.collapsed { width: 64px; }
 html:not(.lg) .shell .top { border-radius: 0; border-width: 0 0 1px 0; height: 52px; }
 html:not(.lg) .shell .content { padding: 20px 24px; }
 html:not(.lg) .shell .menu .el-menu-item, html:not(.lg) .shell .menu .el-sub-menu__title { border-radius: 6px; height: 40px; }
