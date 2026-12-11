@@ -71,6 +71,12 @@ html.lg .el-popper.is-light, html.lg .el-dropdown__popper, html.lg .el-select__p
   -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%);
   box-shadow: var(--lg-rim), 0 24px 50px -18px rgba(20, 30, 90, .45) !important;
 }
+/* 下拉框、日期面板叠在半透明弹窗上时，玻璃效果会让下面的输入框透出来（嵌套的 backdrop-filter 也不生效）。面板改成不透明的实底 */
+html.lg .el-select__popper.el-popper, html.lg .el-picker__popper.el-popper, html.lg .el-dropdown__popper.el-popper, html.lg .el-popover.el-popper {
+  background: #ffffff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 12px !important;
+}
+html.lg.dark .el-select__popper.el-popper, html.lg.dark .el-picker__popper.el-popper, html.lg.dark .el-dropdown__popper.el-popper, html.lg.dark .el-popover.el-popper { background: #1d2033 !important; }
+html.lg .el-select-dropdown__item { border-radius: 8px; margin: 0 6px; }
 html.lg .el-popper.is-light .el-popper__arrow::before { background: transparent !important; border-color: transparent !important; }
 html.lg .el-dropdown-menu__item:hover, html.lg .el-select-dropdown__item:hover { background: rgba(255, 255, 255, .45); color: var(--brand); }
 html.lg.dark .el-dropdown-menu__item:hover, html.lg.dark .el-select-dropdown__item:hover { background: rgba(255, 255, 255, .10); }

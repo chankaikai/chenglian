@@ -160,8 +160,8 @@ public class DocController {
 
     /** 仓储管理员没有固定的单据归属人，列出当前可办理的人 */
     private Map<String, Object> whOwner(String tip) {
-        List<String> names = biz.jdbc.queryForList("SELECT DISTINCT u.real_name FROM sys_user u JOIN sys_user_role ur ON ur.user_id=u.id JOIN sys_role r ON r.id=ur.role_id "
-                + "WHERE (r.code='WH_ADMIN' OR r.base_code='WH_ADMIN') AND u.status=1 AND u.deleted=0 ORDER BY u.id LIMIT 5", String.class);
+        List<String> names = biz.jdbc.queryForList("SELECT u.real_name FROM sys_user u JOIN sys_user_role ur ON ur.user_id=u.id JOIN sys_role r ON r.id=ur.role_id "
+                + "WHERE (r.code='WH_ADMIN' OR r.base_code='WH_ADMIN') AND u.status=1 AND u.deleted=0 GROUP BY u.real_name ORDER BY MIN(u.id) LIMIT 5", String.class);
         return owner("仓储管理员", names.isEmpty() ? "暂无可用的仓储管理员，请联系系统管理员" : String.join("、", names), null, tip);
     }
 
