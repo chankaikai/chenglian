@@ -143,7 +143,7 @@ public class FulfillService {
         BigDecimal shipQty = (BigDecimal) si.get("qty");
         BigDecimal recv = Biz.decZero(body, "receivedQty", "实收数量");   // 0 表示整批没收到（丢失、拒收），只登记差异，不入库
         if (recv.compareTo(shipQty) > 0) throw new BizException("实收数量不能超过发货数量 " + shipQty.stripTrailingZeros().toPlainString());
-        String batch = Biz.str(body, "batchNo") != null ? Biz.str(body, "batchNo") : "B" + java.time.format.DateTimeFormatter.BASIC_ISO_DATE.format(LocalDate.now());
+        String batch = Biz.text(body, "batchNo", "批次号", 40) != null ? Biz.text(body, "batchNo", "批次号", 40) : "B" + java.time.format.DateTimeFormatter.BASIC_ISO_DATE.format(LocalDate.now());
         long loc = Biz.str(body, "locationId") == null ? 0 : Biz.lng(body, "locationId", "库位");
         long wh = ((Number) s.get("warehouse_id")).longValue(), sku = ((Number) si.get("sku_id")).longValue(), orderId = ((Number) s.get("order_id")).longValue();
         if (loc != 0) biz.one("SELECT id FROM bd_location WHERE id=? AND warehouse_id=? AND deleted=0", "库位不属于该收货仓库", loc, wh);

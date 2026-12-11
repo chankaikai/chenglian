@@ -146,7 +146,7 @@ async function download(row) {
 async function restore(row) {
   const { value } = await ElMessageBox.prompt(`恢复会用「${row.fileName}」覆盖当前全部数据库数据（恢复前会自动再备份一份），恢复后所有人需要重新登录。请输入 RESTORE 确认：`, '恢复数据', { type: 'warning', inputPattern: /^RESTORE$/, inputErrorMessage: '请输入大写的 RESTORE' })
   busy.value = true
-  try { const r = await http.post(`/system/ops/backups/${row.id}/restore`, { confirm: value }, LONG); ElMessage.success(`恢复完成：${r.tables} 张表，${r.rows} 行；恢复前备份 ${r.preRestoreBackup}`); loadBackups() } finally { busy.value = false }
+  try { const r = await http.post(`/system/ops/backups/${row.id}/restore`, { confirm: value }, LONG); ElMessage.success(`恢复完成：${r.tables} 张表，${r.rows} 行；恢复前备份 ${r.preRestoreBackup}`); if (r.untouchedTables?.length) ElMessageBox.alert(`以下表不在这份备份里，数据没有被改动，可能和恢复后的数据对不上：${r.untouchedTables.join('、')}`, '请注意', { type: 'warning' }); loadBackups() } finally { busy.value = false }
 }
 async function del(row) { await ElMessageBox.confirm(`删除备份 ${row.fileName}？`, '删除', { type: 'warning' }); await http.delete(`/system/ops/backups/${row.id}`); loadBackups() }
 async function addRule() { await http.post('/system/ops/whitelist', { ...rule }); rule.cidr = ''; rule.remark = ''; ElMessage.success('已添加'); loadRules() }

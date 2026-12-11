@@ -17,7 +17,7 @@ const toolbar = [{
   label: '其他入库', url: '/sc/wms/inbounds', okMsg: '入库完成，库存已增加',
   form: { title: '其他入库', okText: '确认入库', fields: [
     { prop: 'warehouseId', label: '仓库', type: 'select', optionsKind: 'warehouse', required: true }, { prop: 'skuId', label: '物料', type: 'select', optionsKind: 'sku', required: true },
-    { prop: 'qty', label: '数量', type: 'number', required: true }, { prop: 'batchNo', label: '批次号' }, { prop: 'locationId', label: '库位', type: 'select', optionsKind: 'location' },
+    { prop: 'qty', label: '数量', type: 'number', required: true }, { prop: 'batchNo', maxlength: 40, label: '批次号' }, { prop: 'locationId', label: '库位', type: 'select', optionsKind: 'location' },
     { prop: 'remark', label: '备注', type: 'textarea', full: true }] }
 }]
 </script>

@@ -77,6 +77,16 @@ public class CountController {
         return Result.ok();
     }
 
+    /** 放弃盘点：不调整库存。避免盘点单一直停在「盘点中」，把该仓库后面的盘点都挡住 */
+    @PostMapping("/counts/{id}/cancel")
+    @Transactional
+    public Result<Void> cancel(@PathVariable long id) {
+        Map<String, Object> c = biz.one("SELECT * FROM sc_count WHERE id=? AND deleted=0 FOR UPDATE", "盘点单不存在", id);
+        if (!"COUNTING".equals(c.get("status"))) throw new BizException("只有盘点中的盘点单才能放弃");
+        biz.jdbc.update("UPDATE sc_count SET status='CANCELLED', updated_by=?, updated_at=? WHERE id=?", Biz.user(), Biz.now(), id);
+        return Result.ok();
+    }
+
     @PostMapping("/counts/{id}/finish")
     @Transactional
     public Result<Map<String, Object>> finish(@PathVariable long id) {
@@ -87,8 +97,12 @@ public class CountController {
         long wh = ((Number) c.get("warehouse_id")).longValue();
         int gain = 0, loss = 0;
         for (Map<String, Object> i : biz.jdbc.queryForList("SELECT * FROM sc_count_item WHERE count_id=? AND diff_qty<>0", id)) {
-            BigDecimal d = (BigDecimal) i.get("diff_qty");
             long loc = i.get("location_id") == null ? 0 : ((Number) i.get("location_id")).longValue();
+            // 按「实盘 − 完成时的当前库存」调整，而不是「实盘 − 建单时的快照」：盘点期间如果有收货、出库，用快照差额会重复加减
+            List<BigDecimal> cur = biz.jdbc.queryForList("SELECT qty FROM sc_stock WHERE warehouse_id=? AND sku_id=? AND batch_no=? AND location_id=? FOR UPDATE", BigDecimal.class,
+                    wh, i.get("sku_id"), i.get("batch_no") == null ? "" : i.get("batch_no"), loc);
+            BigDecimal d = ((BigDecimal) i.get("actual_qty")).subtract(cur.isEmpty() ? BigDecimal.ZERO : cur.get(0));
+            if (d.signum() == 0) continue;
             stock.change(wh, ((Number) i.get("sku_id")).longValue(), (String) i.get("batch_no"), loc, d, "COUNT_ADJUST", "COUNT", (String) c.get("no"), d.signum() > 0 ? "盘盈" : "盘亏");
             if (d.signum() > 0) gain++;
             else loss++;

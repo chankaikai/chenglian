@@ -1,6 +1,6 @@
 <template>
   <BizPage doc-type="COUNT" title="库存盘点" subtitle="新建盘点单会按仓库当前库存生成账面快照；进入明细录入实盘数量，全部录完后「完成盘点」，盈亏自动调整库存并登记差异异常。" entity-name="盘点单" endpoint="/sc/wms/counts"
-           keyword-hint="盘点单 / 仓库" :columns="columns" :filters="filters" :toolbar="toolbar" :row-actions="actions" :ops-width="170" />
+           keyword-hint="盘点单 / 仓库" :columns="columns" :filters="filters" :toolbar="toolbar" :row-actions="actions" :ops-width="230" />
 </template>
 <script setup>
 import BizPage from '../../components/BizPage.vue'
@@ -19,6 +19,7 @@ const toolbar = [{
 }]
 const actions = [
   { label: '明细', to: (r) => ({ path: '/wms/count-items', query: { countId: r.id } }) },
+  { label: '放弃盘点', danger: true, show: (r) => r.status === 'COUNTING', confirm: (r) => `确认放弃 ${r.no}？已录入的实盘数量作废，库存不会调整。`, url: (r) => `/sc/wms/counts/${r.id}/cancel` },
   { label: '完成盘点', show: (r) => r.status === 'COUNTING', confirm: (r) => `确认完成 ${r.no}？盈亏将立即调整库存，之后不能修改。`, url: (r) => `/sc/wms/counts/${r.id}/finish` }
 ]
 </script>

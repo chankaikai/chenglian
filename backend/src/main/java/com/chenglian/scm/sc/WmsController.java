@@ -99,7 +99,7 @@ public class WmsController {
     public Result<Map<String, Object>> otherInbound(@RequestBody Map<String, Object> body) {
         long wh = Biz.lng(body, "warehouseId", "仓库"), sku = Biz.lng(body, "skuId", "物料");
         BigDecimal qty = Biz.dec(body, "qty", "数量");
-        String batch = Biz.str(body, "batchNo");
+        String batch = Biz.text(body, "batchNo", "批次号", 40);
         long loc = Biz.str(body, "locationId") == null ? 0 : Biz.lng(body, "locationId", "库位");
         biz.one("SELECT id FROM bd_warehouse WHERE id=? AND deleted=0 AND status='ENABLED'", "仓库不存在或已停用", wh);
         biz.one("SELECT id FROM bd_sku WHERE id=? AND deleted=0", "物料不存在", sku);
@@ -136,10 +136,12 @@ public class WmsController {
         BigDecimal qty = Biz.dec(body, "qty", "数量");
         String reason = Biz.text(body, "reason", "原因", 300);
         if (reason == null) throw new BizException("请填写出库原因");
+        biz.one("SELECT id FROM bd_warehouse WHERE id=? AND deleted=0", "仓库不存在", wh);
+        String batchNo = Biz.text(body, "batchNo", "批次号", 40);
         String no = docNos.next("OUT");
-        stock.deduct(wh, sku, qty, Biz.str(body, "batchNo"), "OUTBOUND", "OUTBOUND", no, reason);
+        stock.deduct(wh, sku, qty, batchNo, "OUTBOUND", "OUTBOUND", no, reason);
         long id = biz.insert("INSERT INTO sc_outbound (no,warehouse_id,type,reason,created_by,created_at) VALUES (?,?,?,?,?,?)", no, wh, "OTHER", reason, Biz.user(), Biz.now());
-        biz.jdbc.update("INSERT INTO sc_outbound_item (outbound_id,sku_id,qty,batch_no) VALUES (?,?,?,?)", id, sku, qty, Biz.str(body, "batchNo"));
+        biz.jdbc.update("INSERT INTO sc_outbound_item (outbound_id,sku_id,qty,batch_no) VALUES (?,?,?,?)", id, sku, qty, batchNo);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
         out.put("no", no);
@@ -241,7 +243,7 @@ public class WmsController {
     public Result<Map<String, Object>> reportException(@RequestBody Map<String, Object> body) {
         String type = Biz.str(body, "excType");
         if (type == null || !List.of("LOGISTICS_DELAY", "DAMAGE", "INVENTORY_DIFF", "QUALITY", "OTHER").contains(type)) throw new BizException("请选择异常类型");
-        String desc = Biz.str(body, "description");
+        String desc = Biz.text(body, "description", "异常说明", 300);
         if (desc == null) throw new BizException("请填写异常说明");
         Long shipId = Biz.str(body, "shipmentId") == null ? null : Biz.lng(body, "shipmentId", "发货单");
         Long orderId = null;

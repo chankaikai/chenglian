@@ -33,7 +33,7 @@ export const STMT_STATUS = {
 }
 export const EXC_TYPE = { INVENTORY_DIFF: '库存差异', LOGISTICS_DELAY: '物流延误', DAMAGE: '货物破损', QUALITY: '验收不合格', SUPPLIER_DELAY: '供应商延期', OTHER: '其他' }
 export const EXC_STATUS = { OPEN: ['待处理', 'warning'], HANDLED: ['已处理', 'success'] }
-export const COUNT_STATUS = { COUNTING: ['盘点中', 'warning'], DONE: ['已完成', 'success'] }
+export const COUNT_STATUS = { COUNTING: ['盘点中', 'warning'], DONE: ['已完成', 'success'], CANCELLED: ['已放弃', 'info'] }
 export const SPU_STATUS = { ENABLED: ['启用', 'success'], DISABLED: ['停用', 'info'], PENDING: ['待审核', 'warning'], OBSOLETE: ['已淘汰', 'danger'] }
 export const QUAL_STATUS = { PENDING: ['待审核', 'warning'], APPROVED: ['已通过', 'success'], REJECTED: ['已驳回', 'danger'] }
 export const COOP_STATUS = { ACTIVE: ['合作中', 'success'], SUSPENDED: ['暂停合作', 'warning'], TERMINATED: ['已终止', 'info'] }

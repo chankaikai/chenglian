@@ -317,7 +317,7 @@ public class DocController {
     static final Map<String, String[]> DEMAND_STATUS = dict("PENDING_RESPONSE", "待响应", "warning", "QUOTED", "已有报价", "", "CONFIRMED", "已选定报价", "success",
             "ORDERED", "已下单", "success", "WITHDRAWN", "已撤回", "info", "CLOSED", "已关闭", "info");
     static final Map<String, String> QUOTE_STATUS = Map.of("SUBMITTED", "待采购方确认", "SELECTED", "已选定", "REJECTED", "未选中", "WITHDRAWN", "已撤回");
-    static final Map<String, String[]> COUNT_STATUS = dict("COUNTING", "盘点中", "warning", "DONE", "已完成", "success");
+    static final Map<String, String[]> COUNT_STATUS = dict("COUNTING", "盘点中", "warning", "DONE", "已完成", "success", "CANCELLED", "已放弃", "info");
     static final Map<String, String[]> NONE = new HashMap<>();
     static final Map<String, String> INOUT = Map.of("PURCHASE", "采购入库", "OTHER", "其他", "RETURN", "退货出库");
 

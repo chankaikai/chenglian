@@ -218,6 +218,7 @@ public class BackupService {
             Set<String> existing = new HashSet<>(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'", String.class));
             int tables = 0;
             long rows = 0;
+            Set<String> restored = new HashSet<>();
             try (Connection c = jdbc.getDataSource().getConnection()) {
                 c.setAutoCommit(false);
                 try (Statement st = c.createStatement()) {
@@ -254,6 +255,7 @@ public class BackupService {
                             n = cols.size();
                             batch = 0;
                             tables++;
+                            restored.add(t);
                         } else if (ins != null && n > 0) {
                             JsonNode row = mapper.readTree(line);
                             for (int i = 0; i < n; i++) {
@@ -298,6 +300,11 @@ public class BackupService {
             out.put("tables", tables);
             out.put("rows", rows);
             out.put("preRestoreBackup", pre.get("fileName"));
+            // 当前库里有、但备份文件里没有的表（备份之后才新增的功能表）不会被清空，恢复后它们的数据和备份时间点对不上，提示给操作的人
+            Set<String> untouched = new TreeSet<>(existing);
+            untouched.removeAll(restored);
+            untouched.removeAll(SKIP);
+            out.put("untouchedTables", untouched);
             return out;
         }
     }
