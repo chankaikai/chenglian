@@ -90,3 +90,19 @@ html:not(.lg) .el-select-dropdown__item { border-radius: 4px; margin: 0 4px; }
 
 /* 焦点环：实底上不需要外圈白边 */
 html:not(.lg) :focus-visible { box-shadow: none; }
+
+/* 首页：去掉渐变图标块和波浪装饰，统一成品牌色的浅底小图标；数字是重点 */
+html:not(.lg) .kpi { padding: 14px 16px; gap: 12px; }
+html:not(.lg) .kpi .wave { display: none; }
+html:not(.lg) .kpi b { font-size: 26px; font-weight: 600; }
+html:not(.lg) .kpi .ki, html:not(.lg) .kpi.k1 .ki, html:not(.lg) .kpi.k2 .ki, html:not(.lg) .kpi.k3 .ki, html:not(.lg) .kpi.k4 .ki, html:not(.lg) .kpi.k5 .ki, html:not(.lg) .kpi.k6 .ki,
+html:not(.lg) .tile .ti, html:not(.lg) .card .ci {
+  background: color-mix(in srgb, var(--brand-strong, var(--brand)) 10%, transparent); color: var(--brand-text, var(--brand)); box-shadow: none; border-radius: 8px;
+}
+html:not(.lg) .kpi .ki { width: 40px; height: 40px; font-size: 22px; }
+html:not(.lg) .tile .ti { width: 40px; height: 40px; font-size: 22px; }
+html:not(.lg) .card .ci { width: 44px; height: 44px; font-size: 24px; }
+html:not(.lg) .tile { border-radius: 8px; }
+html:not(.lg) .tile:hover { transform: none; background: var(--std-hover); }
+html:not(.lg) .bk, html:not(.lg) .fn, html:not(.lg) .s { border-radius: 6px; background: var(--std-head); }
+html:not(.lg) .fn.mine { box-shadow: 0 0 0 2px var(--brand-strong, var(--el-color-primary-light-5)); }

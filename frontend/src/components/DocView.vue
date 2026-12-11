@@ -1,6 +1,16 @@
 <template>
   <div v-loading="loading">
     <template v-if="doc">
+      <div class="head">
+        <div>
+          <span class="no">{{ doc.head.no }}</span>
+          <el-tag :type="doc.head.tagType || 'info'" round style="margin-left: 8px">{{ doc.head.statusName || doc.head.status }}</el-tag>
+        </div>
+        <div class="acts">
+          <slot name="actions" :head="doc.head" :items="doc.items" />
+          <el-button @click="print">打印</el-button>
+        </div>
+      </div>
       <div v-if="pending" class="pending-bar" :class="{ over: pending.overdue }">
         <span>当前状态：<b>待{{ pending.nodeName }}</b></span>
         <span>待处理人：<b>{{ pending.assignees.length ? pending.assignees.join('、') : '暂无人拥有该角色' }}</b>（{{ pending.roleName }}）</span>
@@ -17,16 +27,6 @@
         <span>当前该找：<b>{{ doc.owner.who }}</b>（{{ doc.owner.role }}）</span>
         <span v-if="doc.owner.contact">联系方式：<b>{{ doc.owner.contact }}</b></span>
         <span class="tip">{{ doc.owner.tip }}</span>
-      </div>
-      <div class="head">
-        <div>
-          <span class="no">{{ doc.head.no }}</span>
-          <el-tag :type="doc.head.tagType || 'info'" round style="margin-left: 8px">{{ doc.head.statusName || doc.head.status }}</el-tag>
-        </div>
-        <div class="acts">
-          <slot name="actions" :head="doc.head" :items="doc.items" />
-          <el-button @click="print">打印</el-button>
-        </div>
       </div>
       <el-descriptions :column="3" border size="small" class="desc">
         <el-descriptions-item v-for="f in doc.head.fields" :key="f[0]" :label="f[0]">{{ f[1] ?? '-' }}</el-descriptions-item>
@@ -129,11 +129,11 @@ defineExpose({ reload: load, print })
 </script>
 
 <style scoped>
-.pending-bar { display: flex; gap: 22px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; background: rgba(245, 158, 11, .14); font-size: 13px; }
-.pending-bar.over { background: rgba(239, 68, 68, .14); }
-.flow { margin: 4px 0 14px; padding: 12px 8px 4px; border-radius: 12px; background: rgba(120, 130, 150, .08); }
-.owner-bar { display: flex; gap: 22px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; background: rgba(59, 130, 246, .12); font-size: 13px; }
-.owner-bar .tip { color: #666; }
+.pending-bar { display: flex; gap: 22px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 10px; border-radius: 8px; border-left: 3px solid var(--el-color-warning); background: rgba(245, 158, 11, .12); font-size: 13px; }
+.pending-bar.over { background: rgba(239, 68, 68, .12); border-left-color: var(--el-color-danger); }
+.flow { margin: 4px 0 12px; padding: 12px 8px 4px; border-radius: 8px; background: rgba(120, 130, 150, .08); }
+.owner-bar { display: flex; gap: 22px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-radius: 8px; border-left: 3px solid var(--brand-strong, var(--el-color-primary)); background: color-mix(in srgb, var(--brand-strong, #3b82f6) 10%, transparent); font-size: 13px; }
+.owner-bar .tip { color: var(--text-2); }
 .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
 .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .no { font-size: 18px; font-weight: 600; }
