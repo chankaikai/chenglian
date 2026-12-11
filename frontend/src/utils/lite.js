@@ -15,6 +15,14 @@ export function loadLite() {
   try { v = localStorage.getItem(KEY) } catch { /* ignore */ }
   lite.value = v === null ? auto() : v === '1'
   apply()
+  // 用户没手动选过时，系统「减少动态效果」设置改了就跟着变
+  try {
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+      let saved = null
+      try { saved = localStorage.getItem(KEY) } catch { /* ignore */ }
+      if (saved === null) { lite.value = auto(); apply() }
+    })
+  } catch { /* 旧浏览器没有 addEventListener，忽略 */ }
 }
 export function setLite(on) {
   lite.value = !!on

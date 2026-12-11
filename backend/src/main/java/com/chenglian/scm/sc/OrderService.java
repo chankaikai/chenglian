@@ -48,7 +48,7 @@ public class OrderService implements DocApprovalHandler {
     @Transactional
     public long create(Map<String, Object> body) {
         long demandId = Biz.lng(body, "demandId", "需求");
-        Map<String, Object> d = biz.one("SELECT * FROM sc_demand WHERE id=? AND deleted=0", "需求不存在", demandId);
+        Map<String, Object> d = biz.one("SELECT * FROM sc_demand WHERE id=? AND deleted=0 FOR UPDATE", "需求不存在", demandId);   // 加锁：防止连点两次生成两张订单
         checkBuyer(d);
         if (!"CONFIRMED".equals(d.get("status"))) throw new BizException("只有已选定报价的需求才能生成订单，请先到「报价查看」里选定一份报价");
         Map<String, Object> q = biz.one("SELECT * FROM sc_quote WHERE id=?", "报价不存在", d.get("selected_quote_id"));

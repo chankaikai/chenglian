@@ -13,7 +13,7 @@
   .glass { background: #fff !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; border: 1px solid #ddd !important; }
   .el-button, .el-table__column-filter-trigger, .el-table-column--selection, .el-table__fixed-right-patch { display: none !important; }
   .el-table, .el-table__inner-wrapper, .el-table__body-wrapper, .el-table__header-wrapper, .el-scrollbar__wrap, .el-scrollbar__view { overflow: visible !important; height: auto !important; max-height: none !important; }
-  .el-table { width: 100% !important; font-size: 11px; } .el-table__body, .el-table__header { width: 100% !important; table-layout: auto; }
+  .el-table { width: 100% !important; font-size: 12px; } .el-table__body, .el-table__header { width: 100% !important; table-layout: auto; }
   .el-table__fixed, .el-table__fixed-right { display: none !important; }
   .el-table tr { page-break-inside: avoid; } .el-table thead { display: table-header-group; }
   /* 开着弹窗时只打印弹窗（单据详情、审批记录等） */

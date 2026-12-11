@@ -202,7 +202,7 @@ onMounted(load)
 .top h3 { margin: 0 0 6px; }
 .muted { color: var(--text-2); font-size: 13px; }
 .av { position: relative; cursor: pointer; border-radius: 50%; overflow: hidden; }
-.cam { position: absolute; inset: auto 0 0 0; text-align: center; font-size: 11px; color: #fff; background: rgba(0, 0, 0, .45); padding: 3px 0; opacity: 0; transition: opacity .2s; }
+.cam { position: absolute; inset: auto 0 0 0; text-align: center; font-size: 12px; color: #fff; background: rgba(0, 0, 0, .45); padding: 3px 0; opacity: 0; transition: opacity .2s; }
 .av:hover .cam { opacity: 1; }
 .tip { font-size: 12px; opacity: .65; margin: 10px 0 0; line-height: 1.7; }
 @media (max-width: 760px) { .wrap { padding: 12px; } .top { flex-wrap: wrap; gap: 12px; } }

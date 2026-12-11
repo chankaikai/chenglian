@@ -141,22 +141,24 @@ public class FulfillService {
         if (!List.of("IN_TRANSIT", "ARRIVED").contains(s.get("status"))) throw new BizException("该发货单当前不能收货确认");
         Map<String, Object> si = biz.one("SELECT * FROM sc_shipment_item WHERE shipment_id=? ORDER BY id LIMIT 1", "发货单没有明细", id);
         BigDecimal shipQty = (BigDecimal) si.get("qty");
-        BigDecimal recv = Biz.dec(body, "receivedQty", "实收数量");
+        BigDecimal recv = Biz.decZero(body, "receivedQty", "实收数量");   // 0 表示整批没收到（丢失、拒收），只登记差异，不入库
         if (recv.compareTo(shipQty) > 0) throw new BizException("实收数量不能超过发货数量 " + shipQty.stripTrailingZeros().toPlainString());
         String batch = Biz.str(body, "batchNo") != null ? Biz.str(body, "batchNo") : "B" + java.time.format.DateTimeFormatter.BASIC_ISO_DATE.format(LocalDate.now());
         long loc = Biz.str(body, "locationId") == null ? 0 : Biz.lng(body, "locationId", "库位");
         long wh = ((Number) s.get("warehouse_id")).longValue(), sku = ((Number) si.get("sku_id")).longValue(), orderId = ((Number) s.get("order_id")).longValue();
         if (loc != 0) biz.one("SELECT id FROM bd_location WHERE id=? AND warehouse_id=? AND deleted=0", "库位不属于该收货仓库", loc, wh);
-        String ino = docNos.next("IN");
+        String ino = recv.signum() > 0 ? docNos.next("IN") : null;
+        if (ino != null) {
         long inId = biz.insert("INSERT INTO sc_inbound (no,warehouse_id,type,shipment_id,order_id,supplier_id,remark,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)",
                 ino, wh, "PURCHASE", id, orderId, s.get("supplier_id"), Biz.text(body, "remark", "备注", 300), Biz.user(), Biz.now());
         biz.jdbc.update("INSERT INTO sc_inbound_item (inbound_id,sku_id,qty,batch_no,location_id) VALUES (?,?,?,?,?)", inId, sku, recv, batch, loc == 0 ? null : loc);
         stock.change(wh, sku, batch, loc, recv, "INBOUND", "INBOUND", ino, "采购入库 " + s.get("no"));
+        }
         biz.jdbc.update("UPDATE sc_shipment_item SET received_qty=?, batch_no=? WHERE id=?", recv, batch, si.get("id"));
         biz.jdbc.update("UPDATE sc_order_item SET received_qty=received_qty+? WHERE id=?", recv, si.get("order_item_id"));
         biz.jdbc.update("UPDATE sc_shipment SET status='SIGNED', signed_at=?, signed_by=?, updated_at=? WHERE id=?", Biz.now(), Biz.user(), Biz.now(), id);
         biz.jdbc.update("UPDATE sc_logistics SET status='SIGNED' WHERE id=?", s.get("logistics_id"));
-        track(id, "SIGN", null, "收货确认，实收 " + recv.stripTrailingZeros().toPlainString() + "，入库单 " + ino);
+        track(id, "SIGN", null, "收货确认，实收 " + recv.stripTrailingZeros().toPlainString() + (ino == null ? "，未入库" : "，入库单 " + ino));
         BigDecimal lack = shipQty.subtract(recv);
         String sn = (String) s.get("no");
         if (lack.signum() > 0) {
@@ -165,7 +167,7 @@ public class FulfillService {
             biz.notifySupplier(((Number) s.get("supplier_id")).longValue(), true, "收货数量差异：" + sn, "少收 " + lack.stripTrailingZeros().toPlainString() + "，请核实并补发", "SHIPMENT", id, sn);
         }
         refreshReceiveStatus(orderId);
-        biz.notifyUser((String) s.get("buyer"), false, "货物已签收入库，请验收：" + sn, "实收 " + recv.stripTrailingZeros().toPlainString() + "，请到「收货验收」登记验收结果", "SHIPMENT", id, sn);
+        if (ino != null) biz.notifyUser((String) s.get("buyer"), false, "货物已签收入库，请验收：" + sn, "实收 " + recv.stripTrailingZeros().toPlainString() + "，请到「收货验收」登记验收结果", "SHIPMENT", id, sn);
     }
 
     // ------------------------------------------------------------------ 异常

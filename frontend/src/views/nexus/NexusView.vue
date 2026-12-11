@@ -185,7 +185,7 @@ onMounted(() => { load(); loadTrash() })
 <style>
 .nx { display: grid; grid-template-columns: 200px 1fr; gap: 12px; }
 .nx-logo { font-size: 20px; font-weight: 700; margin-bottom: 14px; background: linear-gradient(90deg, #5b7cfa, #38b6c7); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.nx-logo span { font-size: 11px; margin-left: 6px; opacity: .8; }
+.nx-logo span { font-size: 12px; margin-left: 6px; opacity: .8; }
 .nx-nav { padding: 9px 12px; border-radius: 10px; cursor: pointer; margin-bottom: 4px; } .nx-nav:hover { background: rgba(99,120,255,.08); } .nx-nav.on { background: rgba(99,120,255,.16); font-weight: 600; }
 .nx-badge { margin-left: 8px; } .nx-quota { margin-top: 20px; }
 .nx-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }

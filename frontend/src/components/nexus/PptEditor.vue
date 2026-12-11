@@ -241,7 +241,7 @@ defineExpose({ save, pdf, present })
 .pp-main { flex: 1; display: flex; gap: 10px; min-height: 0; }
 .pp-thumbs { width: 176px; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 6px; background: rgba(255,255,255,.55); border-radius: 12px; }
 .pp-th { position: relative; border: 2px solid transparent; border-radius: 6px; cursor: pointer; background: #fff; line-height: 0; }
-.pp-th.on { border-color: #4f6bff; } .pp-no { position: absolute; left: 4px; top: 2px; font-size: 11px; line-height: 1.2; color: #667; z-index: 2; background: rgba(255,255,255,.8); padding: 0 3px; border-radius: 3px; }
+.pp-th.on { border-color: #4f6bff; } .pp-no { position: absolute; left: 4px; top: 2px; font-size: 12px; line-height: 1.2; color: #667; z-index: 2; background: rgba(255,255,255,.8); padding: 0 3px; border-radius: 3px; }
 .pp-stage-wrap { flex: 1; min-width: 0; display: grid; place-items: center; background: rgba(120,140,200,.14); border-radius: 12px; overflow: auto; }
 .pp-stage { position: relative; box-shadow: 0 6px 24px rgba(40,60,140,.2); background: #fff; flex: none; }
 .pp-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }

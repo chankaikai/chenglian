@@ -32,13 +32,17 @@
         </el-table-column>
         <el-table-column v-if="hasOps" label="操作" :width="opsWidth" fixed="right">
           <template #default="{ row }">
-            <template v-for="a in rowActions" :key="a.label">
-              <el-button v-if="!a.show || a.show(row)" link :type="a.danger ? 'danger' : 'primary'" @click="runAction(a, row)">{{ a.label }}</el-button>
+            <template v-for="a in actionsOf(row).main" :key="a.label">
+              <el-button link :type="a.danger ? 'danger' : 'primary'" @click="a.run()">{{ a.label }}</el-button>
             </template>
-            <template v-if="crud">
-              <el-button v-if="canEdit" link type="primary" @click="openForm({ title: '编辑' + entityName, fields, method: 'put', url: (r) => endpoint + '/' + r.id, initial: (r) => ({ ...r }) }, row)">编辑</el-button>
-              <el-button v-if="canDelete" link type="danger" @click="remove(row)">删除</el-button>
-            </template>
+            <el-dropdown v-if="actionsOf(row).more.length" trigger="click" @command="(a) => a.run()">
+              <el-button link type="primary" aria-label="更多操作">更多 ▾</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item v-for="a in actionsOf(row).more" :key="a.label" :command="a" :class="{ 'more-danger': a.danger }">{{ a.label }}</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </template>
         </el-table-column>
       </el-table>
@@ -177,12 +181,26 @@ async function load() {
 function reload() { page.current = 1; load() }
 
 /** 表单校验规则：必填的给出「请填写 / 请选择」，数量类必须大于 0，和后端 Biz.dec 保持一致 */
+/** 行内操作：不超过 3 个直接显示；更多时前 2 个显示，其余收进「更多」菜单，避免操作列被挤爆 */
+function actionsOf(row) {
+  const list = []
+  for (const a of props.rowActions) if (!a.show || a.show(row)) list.push({ label: a.label, danger: a.danger, run: () => runAction(a, row) })
+  if (props.crud) {
+    if (props.canEdit) list.push({ label: '编辑', run: () => openForm({ title: '编辑' + props.entityName, fields: props.fields, method: 'put', url: (r) => props.endpoint + '/' + r.id, initial: (r) => ({ ...r }) }, row) })
+    if (props.canDelete) list.push({ label: '删除', danger: true, run: () => remove(row) })
+  }
+  return list.length > 3 ? { main: list.slice(0, 2), more: list.slice(2) } : { main: list, more: [] }
+}
+
 function rulesOf(f) {
   if (!f.required) return []
   const pick = f.type === 'select' || f.type === 'multiselect' || f.type === 'date' || f.type === 'payorg'
-  const rules = [{ required: true, whitespace: true, message: (pick ? '请选择' : '请填写') + f.label, trigger: ['blur', 'change'] }]
+  const msg = (pick ? '请选择' : '请填写') + f.label
+  // 不用 async-validator 自带的 required+whitespace：它按字符串比较，选了数字 ID（商品、仓库）或数字（数量）后仍会报"请选择"
+  const empty = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) ? v.length === 0 : typeof v === 'string' && v.trim() === '')
+  const rules = [{ validator: (r, v, cb) => (empty(v) ? cb(new Error(msg)) : cb()), trigger: ['blur', 'change'] }]
   if (f.type === 'number' && !f.allowZero) {
-    rules.push({ validator: (r, v, cb) => (v !== null && v !== undefined && v !== '' && Number(v) <= 0 ? cb(new Error(f.label + '必须大于 0')) : cb()), trigger: ['blur', 'change'] })
+    rules.push({ validator: (r, v, cb) => (!empty(v) && Number(v) <= 0 ? cb(new Error(f.label + '必须大于 0')) : cb()), trigger: ['blur', 'change'] })
   }
   return rules
 }
@@ -305,4 +323,5 @@ onMounted(() => { loadOpts(props.filters, false); load() })
 :deep(.clickable) { cursor: pointer; }
 .d-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .d-tip { color: var(--el-text-color-secondary); font-size: 12px; }
+.more-danger { color: var(--el-color-danger); }
 </style>

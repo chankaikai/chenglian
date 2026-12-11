@@ -32,7 +32,7 @@ public class SettleService {
         Map<String, Object> item = biz.one("SELECT * FROM sc_shipment_item WHERE shipment_id=? ORDER BY id LIMIT 1", "发货单没有明细", shipId);
         BigDecimal recv = (BigDecimal) item.get("received_qty");
         if (recv.signum() <= 0) throw new BizException("实收数量为 0，无需验收");
-        BigDecimal ok = Biz.str(body, "acceptQty") == null ? recv : Biz.dec(body, "acceptQty", "合格数量");
+        BigDecimal ok = Biz.str(body, "acceptQty") == null ? recv : Biz.decZero(body, "acceptQty", "合格数量");
         if (ok.compareTo(recv) > 0) throw new BizException("合格数量不能超过实收数量 " + recv.stripTrailingZeros().toPlainString());
         BigDecimal bad = recv.subtract(ok);
         String result = acceptResult(ok, bad);

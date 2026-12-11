@@ -465,7 +465,7 @@ html.dark .card :deep(.el-checkbox__label) { color: rgba(225, 233, 255, .75); }
 .card :deep(.left-warn) { color: #1f2937; }
 .logo { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
 .logo b { display: block; font-size: 24px; letter-spacing: 3px; color: var(--text); }
-.logo small { font-size: 10px; letter-spacing: 5px; color: var(--text-2); }
+.logo small { font-size: 12px; letter-spacing: 5px; color: var(--text-2); }
 
 /* 卡片下方的四个特点：一行小标签，空间不够时整体隐藏，不会压到别的东西 */
 .chips { list-style: none; display: none; gap: 10px; margin: 18px 0 0; padding: 0; flex-wrap: wrap; justify-content: center; }
@@ -484,7 +484,7 @@ html:not(.dark) .chip-f { color: #1e3a8a; background: rgba(255, 255, 255, .65); 
 
 @media (max-height: 820px) { .sub { display: none; } .kicker { margin-bottom: 8px; } .head { margin-bottom: 16px; } }
 @media (max-height: 680px) { .kicker { display: none; } }
-@media (max-width: 560px) { .kicker { font-size: 11px; letter-spacing: 1px; } .card { padding: 28px 22px 22px; } }
+@media (max-width: 560px) { .kicker { font-size: 12px; letter-spacing: 1px; } .card { padding: 28px 22px 22px; } }
 @media (prefers-reduced-motion: reduce) {
   .ch, .ch-in, .card, .card::before, .card::after, .chip-f, .curtain, .blob, h1 em .ch { animation: none !important; opacity: 1; transform: none; filter: none; }
   .curtain { display: none; }
@@ -516,7 +516,7 @@ html:not(.dark) .side { --pn-bg: rgba(255, 255, 255, .55); --pn-bd: rgba(59, 100
 .sl .pn:nth-child(2), .sr .pn:nth-child(2) { animation-delay: 3.5s; } .sl .pn:nth-child(3), .sr .pn:nth-child(3) { animation-delay: 3.8s; }
 @keyframes pnIn { to { opacity: 1; transform: none; } }
 .pn::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--pn-ac), transparent); }
-.pt { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: 1.5px; margin-bottom: 10px; opacity: .85; }
+.pt { display: flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: 1.5px; margin-bottom: 10px; opacity: .85; }
 .pt i { width: 6px; height: 6px; border-radius: 50%; background: var(--pn-ac); box-shadow: 0 0 8px var(--pn-ac); animation: blink 1.4s infinite; }
 @keyframes blink { 50% { opacity: .25; } }
 .bars { display: flex; align-items: flex-end; gap: 3px; height: 54px; }
@@ -556,7 +556,7 @@ html:not(.dark) .side { --pn-bg: rgba(255, 255, 255, .55); --pn-bd: rgba(59, 100
 .rain span { position: absolute; top: 0; writing-mode: vertical-rl; font: 11px/1.2 Consolas, monospace; letter-spacing: 2px; white-space: nowrap; color: var(--pn-ac); opacity: .55; animation: fall var(--s) linear infinite; animation-delay: calc(var(--d) * -1); }
 .rain span:nth-child(odd) { left: 2px; } .rain span:nth-child(even) { left: 14px; opacity: .3; }
 @keyframes fall { from { transform: translateY(-110%); } to { transform: translateY(110vh); } }
-.ticker { position: absolute; left: 0; right: 0; top: 0; height: 24px; overflow: hidden; display: flex; align-items: center; font-size: 11px; letter-spacing: 3px; color: var(--pn-ac); opacity: .75;
+.ticker { position: absolute; left: 0; right: 0; top: 0; height: 24px; overflow: hidden; display: flex; align-items: center; font-size: 12px; letter-spacing: 3px; color: var(--pn-ac); opacity: .75;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
 .tt { display: flex; white-space: nowrap; animation: slide 40s linear infinite; } @keyframes slide { to { transform: translateX(-50%); } }
 .grid-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 30vh; opacity: .35;

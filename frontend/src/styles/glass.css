@@ -25,7 +25,7 @@ html.dark {
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Inter', 'Microsoft YaHei', sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Inter', 'Microsoft YaHei', sans-serif;
   color: var(--text);
   background: var(--page-bg);
   background-attachment: fixed;
@@ -91,7 +91,7 @@ html.dark .el-input__wrapper, html.dark .el-select__wrapper, html.dark .el-texta
 .avatar-gradient { background: linear-gradient(145deg, #7080EC, #40B9C4) !important; color: #fff !important; }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .nav-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-  background: #fa737d; color: #fff; font-size: 10px; font-weight: 700; line-height: 1; }
+  background: #fa737d; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }
 :root[data-theme='dark'] .empty-state, .dark .empty-state { background: rgba(255, 255, 255, .06); }
 
 /* 自动刷新时不显示加载遮罩，避免列表每 20 秒闪一下 */
@@ -116,7 +116,8 @@ html:root { --el-color-success: #047857; --el-color-warning: #b45309; --el-color
 html.dark:root { --el-color-success: #34d399; --el-color-warning: #fbbf24; --el-color-danger: #f87171; }
 
 /* 键盘焦点：任何可聚焦元素都要有清晰的焦点环（HIG Accessibility › Vision / Mobility） */
-:focus-visible { outline: 2px solid var(--brand-text, #1d4ed8); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--brand-text, #1d4ed8); outline-offset: 2px; border-radius: 6px; box-shadow: 0 0 0 5px rgba(255, 255, 255, .75); }   /* 外圈白边：毛玻璃、彩色背景上焦点环也看得清 */
+html.dark :focus-visible { box-shadow: 0 0 0 5px rgba(0, 0, 0, .6); }
 .el-table__row:focus-visible { outline-offset: -2px; }
 
 /* 系统开启「减少动态效果」时，全局关闭动画与过渡，不依赖性能模式 */

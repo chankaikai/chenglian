@@ -108,7 +108,8 @@ public class ReturnService implements DocApprovalHandler {
             biz.jdbc.update("UPDATE sc_order_item SET shipped_qty=GREATEST(shipped_qty-?,0), received_qty=GREATEST(received_qty-?,0) WHERE id=?", qty, qty, itemId);
             biz.jdbc.update("UPDATE sc_order SET status='PARTIAL_SHIPPED', updated_at=? WHERE id=? AND status IN ('RECEIVED','PARTIAL_RECEIVED')", Biz.now(), orderId);
         } else {
-            biz.jdbc.update("UPDATE sc_order_item SET qty=qty-?, shipped_qty=GREATEST(shipped_qty-?,0), received_qty=GREATEST(received_qty-?,0), amount=(qty-?)*price WHERE id=?", qty, qty, qty, qty, itemId);
+            biz.jdbc.update("UPDATE sc_order_item SET qty=qty-?, shipped_qty=GREATEST(shipped_qty-?,0), received_qty=GREATEST(received_qty-?,0) WHERE id=?", qty, qty, qty, itemId);
+            biz.jdbc.update("UPDATE sc_order_item SET amount=qty*price WHERE id=?", itemId);   // 单独更新：同一条 UPDATE 里 MySQL 按从左到右赋值，amount 会读到已减过的 qty
             biz.jdbc.update("UPDATE sc_order SET total_amount=(SELECT COALESCE(SUM(amount),0) FROM sc_order_item WHERE order_id=?), updated_at=? WHERE id=?", orderId, Biz.now(), orderId);
         }
         biz.jdbc.update("UPDATE sc_return SET status=?, handle_way=?, handle_note=?, updated_by=?, updated_at=? WHERE id=?",

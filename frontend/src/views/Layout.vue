@@ -265,18 +265,18 @@ async function changePwd() {
 .brand.mini { justify-content: center; padding: 8px 0 16px; }
 .bt { min-width: 0; line-height: 1.2; }
 .bt b { display: block; font-size: 18px; font-weight: 700; letter-spacing: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
-.bt small { font-size: 10px; letter-spacing: 3px; color: var(--text-2); }
+.bt small { font-size: 12px; letter-spacing: 3px; color: var(--text-2); }
 .menu { border: none; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(127, 127, 127, .35) transparent; }
 .menu::-webkit-scrollbar { width: 6px; }
 .menu::-webkit-scrollbar-thumb { background: rgba(127, 127, 127, .35); border-radius: 3px; }
 .todo-badge { margin-left: 8px; display: inline-flex; align-items: center; vertical-align: middle; line-height: 1; }
 /* 菜单里的角标没有包裹内容，默认的绝对定位会让它歪到右下角，这里改成与文字同一行的小圆标 */
-.todo-badge :deep(.el-badge__content) { position: static; transform: none; height: 18px; line-height: 18px; min-width: 18px; padding: 0 5px; border: none; font-size: 11px; }
+.todo-badge :deep(.el-badge__content) { position: static; transform: none; height: 18px; line-height: 18px; min-width: 18px; padding: 0 5px; border: none; font-size: 12px; }
 .menu :deep(.el-menu-item), .menu :deep(.el-sub-menu__title) { border-radius: 12px; margin: 2px 4px; height: 44px; }
 /* 收起侧边栏时：文字被折叠，行内角标会被裁掉一半，改成贴在图标右上角的小圆标 */
 .side.collapsed .menu :deep(.el-menu-item), .side.collapsed .menu :deep(.el-sub-menu__title) { position: relative; overflow: visible; }
 .side.collapsed .todo-badge { position: absolute; top: 3px; right: 9px; margin: 0; z-index: 3; pointer-events: none; }
-.side.collapsed .todo-badge :deep(.el-badge__content) { height: 16px; line-height: 16px; min-width: 16px; padding: 0 4px; font-size: 10px; box-shadow: 0 0 0 2px var(--el-bg-color, #fff); }
+.side.collapsed .todo-badge :deep(.el-badge__content) { height: 16px; line-height: 16px; min-width: 16px; padding: 0 4px; font-size: 12px; box-shadow: 0 0 0 2px var(--el-bg-color, #fff); }
 .menu :deep(.el-menu-item.is-active) { background: rgba(59, 130, 246, .16); color: var(--brand); font-weight: 600; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .top { display: flex; justify-content: space-between; align-items: center; padding: 8px 18px; height: 56px; }
@@ -295,7 +295,7 @@ async function changePwd() {
   .main { gap: 8px; }
   .content { padding-bottom: 62px; }
   .tabbar { position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 2000; height: 54px; display: flex; justify-content: space-around; align-items: center; border-radius: 16px; }
-  .tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--text, #666); text-decoration: none; cursor: pointer; }
+  .tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; color: var(--text, #666); text-decoration: none; cursor: pointer; }
   .tabbar a .el-icon { font-size: 20px; }
   .tabbar a.on { color: var(--brand); font-weight: 600; }
 }

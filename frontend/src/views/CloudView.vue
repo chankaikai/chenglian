@@ -171,8 +171,8 @@ onMounted(load)
 .cloud-card{position:relative;border:1px solid #e8ecf5;border-radius:14px;padding:16px 12px 12px;background:#fff;text-align:center;cursor:pointer;transition:all .15s}
 .cloud-card:hover{box-shadow:0 8px 22px rgba(70,90,160,.14);transform:translateY(-2px);border-color:#d3dbf6}.cloud-card.picked{border-color:#536dfe;background:#f4f6ff}
 .cc-check{position:absolute;left:10px;top:6px;opacity:0;transition:opacity .15s}.cloud-card:hover .cc-check,.cloud-card.picked .cc-check{opacity:1}
-.cc-icon{height:56px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}.cc-badge{width:40px;height:46px;font-size:11px;border-radius:8px}
-.cc-name{font-size:13px;font-weight:600;color:#2a3553;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-meta{font-size:11px;color:#98a3bb;margin:3px 0 10px}
+.cc-icon{height:56px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}.cc-badge{width:40px;height:46px;font-size: 12px;border-radius:8px}
+.cc-name{font-size:13px;font-weight:600;color:#2a3553;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-meta{font-size: 12px;color:#98a3bb;margin:3px 0 10px}
 .cc-actions{opacity:0;transition:opacity .15s;justify-content:center;flex-wrap:wrap}.cloud-card:hover .cc-actions{opacity:1}
 @media(hover:none){.cc-actions,.cc-check{opacity:1}}
 @media(max-width:760px){.cloud-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cloud-card{padding:12px 8px 10px}.cloud-bar{gap:6px}.cloud-batch{flex-wrap:wrap}}

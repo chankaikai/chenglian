@@ -66,7 +66,7 @@ onBeforeUnmount(free)
 .del { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,.55); color: #fff; border-radius: 50%; padding: 3px; cursor: pointer; font-size: 12px; }
 .add { width: 84px; height: 84px; border: 1px dashed var(--el-border-color); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; font-size: 12px; color: var(--text-2); }
 .add.busy { opacity: .5; pointer-events: none; }
-.doc { width: 84px; height: 84px; border: 1px solid var(--el-border-color); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; cursor: pointer; font-size: 11px; box-sizing: border-box; }
+.doc { width: 84px; height: 84px; border: 1px solid var(--el-border-color); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; cursor: pointer; font-size: 12px; box-sizing: border-box; }
 .doc span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .none { color: var(--text-2); font-size: 12px; }
 </style>

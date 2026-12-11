@@ -17,7 +17,7 @@ const toolbar = [{
   label: '登记验收', url: '/sc/buyer/accepts', okMsg: '验收已登记，合格数量已生成对账单；可在列表里上传验收照片',
   form: { title: '登记验收', okText: '提交验收', fields: [
     { prop: 'shipmentId', label: '已签收发货单', type: 'select', optionsUrl: '/sc/buyer/acceptable-shipments', required: true, full: true },
-    { prop: 'acceptQty', label: '合格数量', type: 'number', hint: '不填则视为全部合格；少于实收的部分按不合格处理' }, { prop: 'remark', label: '验收说明', type: 'textarea', full: true }] }
+    { prop: 'acceptQty', label: '合格数量', type: 'number', allowZero: true, hint: '不填则视为全部合格；少于实收的部分按不合格处理' }, { prop: 'remark', label: '验收说明', type: 'textarea', full: true }] }
 }]
 const actions = [{ label: '照片', photos: { type: 'ACCEPT', editable: () => true } }]
 </script>
