@@ -6,19 +6,19 @@
       <LangSelect :remote="false" compact />
     </div>
 
-    <div class="bg"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="vig"></i></div>
-    <GlobeScene v-if="showGlobe" />
+    <div v-if="lg.on" class="bg"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="vig"></i></div>
+    <GlobeScene v-if="showGlobe && lg.on" />
 
     <!-- 地球两侧的装饰：只在宽屏显示，纯装饰，不影响登录 -->
     <!-- 全屏 HUD：四角取景框、边缘数据雨、顶部滚动信息条 -->
-    <div class="hud" aria-hidden="true">
+    <div v-if="lg.on" class="hud" aria-hidden="true">
       <i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>
       <div class="rain rl"><span v-for="(r, i) in RAIN" :key="'l' + i" :style="{ '--d': (i * 1.3) % 7 + 's', '--s': 9 + (i % 4) * 2 + 's' }">{{ r }}</span></div>
       <div class="rain rr"><span v-for="(r, i) in RAIN" :key="'r' + i" :style="{ '--d': (i * 1.7) % 7 + 's', '--s': 10 + (i % 3) * 2 + 's' }">{{ r }}</span></div>
       <div class="ticker"><div class="tt"><span v-for="n in 2" :key="n">需求发布 · 供应商报价 · 订单创建 · 接单确认 · 生产反馈 · 发货申请 · 仓储审核 · 物流跟踪 · 收货验收 · 退换货 · 对账结算 · 全链路可追溯 &nbsp;&nbsp;✦&nbsp;&nbsp;</span></div></div>
       <div class="grid-floor"></div>
     </div>
-    <aside class="side sl" aria-hidden="true">
+    <aside v-if="lg.on" class="side sl" aria-hidden="true">
       <div class="pn">
         <div class="pt"><i></i>LIVE · 链路吞吐</div>
         <div class="bars"><span v-for="n in 18" :key="n" :style="{ '--i': n, '--h': 22 + ((n * 37) % 61) + '%' }"></span></div>
@@ -42,7 +42,7 @@
         <div class="pk"><b>{{ tick.b }}</b><small>ms 平均响应</small></div>
       </div>
     </aside>
-    <aside class="side sr" aria-hidden="true">
+    <aside v-if="lg.on" class="side sr" aria-hidden="true">
       <div class="pn radar">
         <div class="pt"><i></i>全球节点雷达</div>
         <div class="rd"><span class="sw"></span><span class="rg r1"></span><span class="rg r2"></span><span class="rg r3"></span>
@@ -167,11 +167,11 @@
       </template>
     </el-dialog>
       </div>
-      <ul class="chips">
+      <ul v-if="lg.on" class="chips">
         <li v-for="(f, i) in FEATS" :key="f.t" class="chip-f" :style="{ '--d': 2.6 + i * .12 + 's' }" :title="f.d"><el-icon><component :is="f.i" /></el-icon>{{ f.t }}</li>
       </ul>
     </main>
-    <div class="curtain"></div>
+    <div v-if="lg.on" class="curtain"></div>
   </div>
 </template>
 
@@ -191,6 +191,7 @@ const GlobeScene = defineAsyncComponent(() => import('../components/GlobeScene.v
 const showGlobe = window.innerWidth > 760
 import { theme, PRESETS, setTheme } from '../utils/theme'
 import { brand } from '../stores/brand'
+import { lg } from '../utils/liquidGlass'
 import { Connection, Stamp, DataBoard, ChatDotRound } from '@element-plus/icons-vue'
 import { buildLeaveDoc, leaveDocName, LEFT_MESSAGES, LEFT_NOTICES } from '../utils/leaveForm'
 import { useAuth } from '../stores/auth'

@@ -106,3 +106,26 @@ html:not(.lg) .tile { border-radius: 8px; }
 html:not(.lg) .tile:hover { transform: none; background: var(--std-hover); }
 html:not(.lg) .bk, html:not(.lg) .fn, html:not(.lg) .s { border-radius: 6px; background: var(--std-head); }
 html:not(.lg) .fn.mine { box-shadow: 0 0 0 2px var(--brand-strong, var(--el-color-primary-light-5)); }
+
+/* 登录页（标准主题）：没有地球、数据雨、假的实时面板和入场动画，就是一张干净的登录卡。
+   Login.vue 的样式是 scoped 的，和这里权重相同时后加载的会赢，所以关键属性加 !important。 */
+html:not(.lg) .login { background: #f6f7f9 !important; color: var(--text) !important; --lg-title: var(--text); --lg-sub: var(--text-2); }
+html.dark:not(.lg) .login { background: #0f1115 !important; }
+html:not(.lg) .login .stage { padding-bottom: 28px; }
+html:not(.lg) .login .head::before { display: none; }
+html:not(.lg) .login .kicker { background: none !important; border: 0 !important; color: var(--text-2) !important; letter-spacing: 1px; padding: 0; opacity: 1 !important; animation: none !important; }
+html:not(.lg) .login h1 { font-size: 24px; letter-spacing: 0; text-shadow: none !important; margin-bottom: 8px; }
+html:not(.lg) .login .ch, html:not(.lg) .login .ch-in { opacity: 1 !important; transform: none !important; filter: none !important; animation: none !important; }
+html:not(.lg) .login h1 em .ch { background: none !important; color: var(--brand-text) !important; -webkit-text-fill-color: currentColor; }
+html:not(.lg) .login .sub { font-size: 14px; }
+html:not(.lg) .login .tilt { transform: none !important; }
+html:not(.lg) .login .card {
+  background: var(--std-panel) !important; color: var(--text) !important; border: 1px solid var(--std-line) !important; border-radius: 12px !important;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, .08) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; animation: none !important; opacity: 1 !important; filter: none !important;
+}
+html:not(.lg) .login .card::before, html:not(.lg) .login .card::after { display: none !important; }
+html:not(.lg) .login .card .el-input__wrapper.is-focus { box-shadow: 0 0 0 1px var(--brand-strong, #0f766e) inset !important; }
+html:not(.lg) .login .card .el-button--primary { background: var(--brand-strong, #0f766e) !important; box-shadow: none !important; letter-spacing: 4px; transform: none !important; filter: none !important; }
+html:not(.lg) .login .card .el-button--primary:hover { background: color-mix(in srgb, var(--brand-strong, #0f766e) 88%, #000) !important; }
+html:not(.lg) .login .theme-btn { background: var(--std-panel) !important; color: var(--text) !important; border: 1px solid var(--std-line) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+html:not(.lg) .login .theme-btn:hover { transform: none; }
