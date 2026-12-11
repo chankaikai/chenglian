@@ -22,8 +22,8 @@
     </div>
 
     <div class="glass tbl">
-      <el-table v-loading="loading" :data="rows" stripe row-key="id" empty-text=" " :row-class-name="() => (detail ? 'clickable' : '')" v-row-keys="(i) => onRow(rows[i], { label: '' })" @row-click="onRow">
-        <el-table-column v-for="c in columns" :key="c.prop" :prop="c.prop" :label="c.label" :width="c.width" :min-width="c.minWidth || 100" :align="c.align || numAlign(c)" show-overflow-tooltip>
+      <el-table v-loading="loading" :data="rows" stripe row-key="id" empty-text=" " @sort-change="onSort" :row-class-name="() => (detail ? 'clickable' : '')" v-row-keys="(i) => onRow(rows[i], { label: '' })" @row-click="onRow">
+        <el-table-column v-for="c in columns" :key="c.prop" :prop="c.prop" :label="c.label" :width="c.width" :min-width="c.minWidth || 100" :align="c.align || numAlign(c)" :sortable="sortable(c) ? 'custom' : false" show-overflow-tooltip>
           <template #default="{ row }">
             <el-tag v-if="c.map" :type="tagType(c.map, row[c.prop])" effect="light" round>{{ label(c.map, row[c.prop]) }}</el-tag>
             <el-link v-else-if="c.link && docType" type="primary" @click="openDoc(row)">{{ show(c, row) }}</el-link>
@@ -173,7 +173,7 @@ function locked(f) { return f.lockOnEdit && !!form.id }
 async function load() {
   loading.value = true
   try {
-    const d = await http.get(props.endpoint, { params: { current: page.current, size: page.size, keyword: keyword.value || undefined, ...props.fixedParams, ...query } })
+    const d = await http.get(props.endpoint, { params: { current: page.current, size: page.size, keyword: keyword.value || undefined, sortBy: sort.prop || undefined, sortDir: sort.order === 'descending' ? 'desc' : undefined, ...props.fixedParams, ...query } })
     rows.value = Array.isArray(d) ? d : d.records
     page.total = Array.isArray(d) ? d.length : d.total
   } finally { loading.value = false }
@@ -275,6 +275,10 @@ function onRow(row, column) {
   detailVisible.value = true
 }
 /** 数量、单价、金额类的列默认右对齐，方便上下比较大小 */
+const sort = reactive({ prop: null, order: null })
+/** 数字、金额、日期列可以点表头排序（服务端排序，整张表排，不只是当前页） */
+function sortable(c) { return c.sortable !== false && !c.map && !c.fmt?.call && (numAlign(c) === 'right' || ['date', 'datetime'].includes(c.fmt)) }
+function onSort({ prop, order }) { sort.prop = order ? prop : null; sort.order = order; page.current = 1; load() }
 function numAlign(c) { return !c.map && /(qty|price|amount|total|sum|cost|fee|stock)$/i.test(c.prop || '') ? 'right' : undefined }
 function statusColumn() { return props.columns.find((c) => c.map && /status|状态/i.test(c.prop + c.label)) }
 function printDetail() {

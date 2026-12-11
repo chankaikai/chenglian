@@ -19,5 +19,5 @@ const columns = [
   { prop: 'coopOrders', label: '历史成交(单)', width: 110 }, { prop: 'histAcceptRate', label: '历史验收合格率', width: 120, fmt: (v) => (v == null ? '暂无' : v + '%') }, { prop: 'histOntimeRate', label: '历史交期达成率', width: 120, fmt: (v) => (v == null ? '暂无' : v + '%') }, { prop: 'status', label: '报价状态', width: 120, map: QUOTE_STATUS },
   { prop: 'demandStatus', label: '需求状态', width: 110, map: DEMAND_STATUS }, { prop: 'remark', label: '供应商备注', minWidth: 140 }
 ]
-const actions = [{ label: '选定', show: (r) => ['QUOTED', 'CONFIRMED'].includes(r.demandStatus) && r.status === 'SUBMITTED', confirm: (r) => `选定「${r.supplierName}」的报价（单价 ${r.price}）？选定后可到订单管理生成订单，也可以改选其他报价。`, url: (r) => `/sc/buyer/quotes/${r.id}/select` }]
+const actions = [{ label: '选定', show: (r) => ['QUOTED', 'CONFIRMED'].includes(r.demandStatus) && r.status === 'SUBMITTED', confirm: (r) => `选定「${r.supplierName}」的报价（单价 ${r.price}）？选定后可到订单管理生成订单，也可以改选其他报价。` + (Number(r.qty) < Number(r.demandQty) ? `\n注意：该供应商最多只能供应 ${Number(r.qty)}，少于需求数量 ${Number(r.demandQty)}。下单只能按 ${Number(r.qty)} 下，剩余部分需要另外发布需求。` : ''), url: (r) => `/sc/buyer/quotes/${r.id}/select` }]
 </script>

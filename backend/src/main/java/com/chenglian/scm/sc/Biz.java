@@ -196,7 +196,20 @@ public class Biz {
         List<Object> a2 = new ArrayList<>(args);
         a2.add((current - 1) * size);
         a2.add(size);
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT " + select + " FROM " + from + " WHERE " + where + " ORDER BY " + order + " LIMIT ?,?", a2.toArray());
+        List<Map<String, Object>> rows;
+        String by = q.get("sortBy");
+        if (by != null && by.matches("[a-z][A-Za-z0-9]{0,40}")) {
+            // 用户点表头排序：列名只允许字母数字，转成 snake_case 后放进反引号；列名不存在或有歧义时退回默认排序，不让页面报错
+            String col = by.replaceAll("([A-Z])", "_$1").toLowerCase();
+            String dir = "desc".equalsIgnoreCase(q.get("sortDir")) ? "DESC" : "ASC";
+            try {
+                rows = jdbc.queryForList("SELECT " + select + " FROM " + from + " WHERE " + where + " ORDER BY `" + col + "` " + dir + ", " + order + " LIMIT ?,?", a2.toArray());
+            } catch (org.springframework.dao.DataAccessException e) {
+                rows = jdbc.queryForList("SELECT " + select + " FROM " + from + " WHERE " + where + " ORDER BY " + order + " LIMIT ?,?", a2.toArray());
+            }
+        } else {
+            rows = jdbc.queryForList("SELECT " + select + " FROM " + from + " WHERE " + where + " ORDER BY " + order + " LIMIT ?,?", a2.toArray());
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("records", TableCrud.camelRows(rows));
         out.put("total", total == null ? 0 : total);
